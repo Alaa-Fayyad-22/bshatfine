@@ -16,7 +16,8 @@ public class NewsConfiguration : IEntityTypeConfiguration<News>
         builder.Property(n => n.Id).ValueGeneratedNever();
         builder.Property(n => n.Status).HasConversion<string>().HasMaxLength(20);
         builder.HasIndex(n => new { n.Status, n.PublishedAt });
-        builder.HasMany(n => n.Translations).WithOne().HasForeignKey(t => t.NewsId).OnDelete(DeleteBehavior.Cascade);
+        builder.HasMany(n => n.Photos).WithOne().HasForeignKey(p => p.NewsId).OnDelete(DeleteBehavior.Cascade);
+        builder.Ignore(n => n.OrderedPhotos); 
         builder.Property(n => n.Slug).HasMaxLength(70).IsRequired();
         builder.HasIndex(n => n.Slug).IsUnique();
         builder.Property(n => n.CoverImagePath).HasMaxLength(300);

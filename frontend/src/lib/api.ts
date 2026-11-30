@@ -12,8 +12,15 @@ export type NewsDto = {
   body: string;
   publishedAt: string;
   // A same-origin path (/api/files/...); pass it through coverUrl() (./cover).
+  // Always the first photo's address (null without photos).
   coverImageUrl: string | null;
+  // In display order. Missing from an older API; can be empty for an article
+  // whose cover predates the gallery (then only coverImageUrl is set).
+  photos?: NewsPhotoDto[];
 };
+
+// One photo of an article. `url` is a same-origin path: pass it through coverUrl().
+export type NewsPhotoDto = { id: string; url: string };
 
 // One row of the public list: a short excerpt (at most 300 characters, cut at a
 // whole word, ending in "…" when the body was longer) and no body. `language`

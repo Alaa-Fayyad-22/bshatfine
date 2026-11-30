@@ -21,7 +21,8 @@ public static class NewsMappings
             translation.Title,
             translation.Body,
             news.PublishedAt,
-            news.CoverImagePath is null ? null : storage.GetPublicUrl(news.CoverImagePath));
+            news.CoverImagePath is null ? null : storage.GetPublicUrl(news.CoverImagePath),
+            news.ToPhotoDtos(storage));
     }
 
     public static AdminNewsDto ToAdminDto(this News news, IFileStorage storage) =>
@@ -39,5 +40,11 @@ public static class NewsMappings
                 t.Body))
             .ToList(),
         news.CoverImagePath is null ? null : storage.GetPublicUrl(news.CoverImagePath),
-        news.Version);
+        news.Version,
+        news.ToPhotoDtos(storage));
+
+    private static List<NewsPhotoDto> ToPhotoDtos(this News news, IFileStorage storage) =>
+        news.OrderedPhotos
+            .Select(p => new NewsPhotoDto(p.Id, storage.GetPublicUrl(p.StorageKey)))
+            .ToList();
 }

@@ -1,6 +1,6 @@
 namespace Bshatfine.Application.Dtos;
 
-public record NewsDto(Guid Id, string Slug, string Language, string Title, string Body, DateTime? PublishedAt, string? CoverImageUrl);
+public record NewsDto(Guid Id, string Slug, string Language, string Title, string Body, DateTime? PublishedAt, string? CoverImageUrl, List<NewsPhotoDto> Photos);
 
 public record AdminNewsDto(
     Guid Id,
@@ -11,7 +11,8 @@ public record AdminNewsDto(
     DateTime? PublishedAt,
     List<NewsTranslationDto> Translations,
     string? CoverImageUrl,
-    uint Version);
+    uint Version,
+    List<NewsPhotoDto> Photos);
 
 public record NewsTranslationDto(
     string Language,
@@ -20,7 +21,7 @@ public record NewsTranslationDto(
     );
 
 
-
+public record NewsPhotoDto(Guid Id, string Url);
 
 
 

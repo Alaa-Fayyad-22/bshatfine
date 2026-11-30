@@ -5,6 +5,7 @@ namespace Bshatfine.Domain.Entities;
 
 public class News
 {
+    public const int MaxPhotos = 50;
 
     public Guid Id { get; private set; }
     public NewsStatus Status { get; private set; }
@@ -13,9 +14,19 @@ public class News
     public DateTime? PublishedAt { get; private set; }
     public string Slug { get; private set; } = string.Empty;
     public uint Version { get; private set; }
+
+    // Always the storage key of the first photo (or null when there are no photos).
+    // Kept as a column so the news lists can read the cover without loading the photos.
     public string? CoverImagePath { get; private set; }
+
     private readonly List<NewsTranslations> _translations = [];
     public IReadOnlyCollection<NewsTranslations> Translations => _translations;
+
+    private readonly List<NewsPhoto> _photos = [];
+    public IReadOnlyCollection<NewsPhoto> Photos => _photos;
+
+    // Photos in display order: the first one is the cover
+    public IReadOnlyList<NewsPhoto> OrderedPhotos => _photos.OrderBy(p => p.Position).ToList();
 
     // Required by EF Core to create objects when reading from the database
     private News() { }
@@ -43,29 +54,121 @@ public class News
         RefreshSlug();
     }
 
+    // ---------- Photos ----------
+
+    public NewsPhoto AddPhoto(string storageKey)
+    {
+        EnsurePhotosEditable();
+
+        if (_photos.Count >= MaxPhotos)
+            throw new DomainException($"An article can have at most {MaxPhotos} photos.");
+
+        var position = _photos.Count == 0 ? 0 : _photos.Max(p => p.Position) + 1;
+        var photo = NewsPhoto.Create(Id, storageKey, position);
+        _photos.Add(photo);
+
+        PhotosChanged();
+        return photo;
+    }
+
+    // Returns the storage key of the removed photo (so the file can be deleted),
+    // or null when the photo does not belong to this article.
+    public string? RemovePhoto(Guid photoId)
+    {
+        EnsurePhotosEditable();
+
+        var photo = _photos.FirstOrDefault(p => p.Id == photoId);
+        if (photo is null)
+            return null;
+
+        _photos.Remove(photo);
+        Renumber();
+        PhotosChanged();
+        return photo.StorageKey;
+    }
+
+    // direction: -1 = one place earlier (up), +1 = one place later (down).
+    // Returns false when the photo does not belong to this article.
+    // Moving the first photo up or the last photo down changes nothing.
+    public bool MovePhoto(Guid photoId, int direction)
+    {
+        EnsurePhotosEditable();
+
+        if (direction is not (-1 or 1))
+            throw new DomainException("Direction must be up or down.");
+
+        var ordered = OrderedPhotos;
+        var index = ordered.ToList().FindIndex(p => p.Id == photoId);
+        if (index < 0)
+            return false;
+
+        var target = index + direction;
+        if (target < 0 || target >= ordered.Count)
+            return true;
+
+        var a = ordered[index];
+        var b = ordered[target];
+        var aPosition = a.Position;
+        a.MoveTo(b.Position);
+        b.MoveTo(aPosition);
+
+        PhotosChanged();
+        return true;
+    }
+
+    // Old "cover" API, kept for compatibility: replaces the first photo (or adds one).
+    // The caller reads CoverImagePath BEFORE calling this to know which file to delete.
     public void SetCoverImage(string path)
     {
-        if (Status == NewsStatus.Archived)
-            throw new DomainException("Archived news cannot be edited.");
+        EnsurePhotosEditable();
 
         if (string.IsNullOrWhiteSpace(path))
             throw new DomainException("Cover image path is required.");
 
-        CoverImagePath = path;
-        UpdatedAt = Clock.UtcNow;
+        var first = OrderedPhotos.FirstOrDefault();
+        if (first is null)
+        {
+            AddPhoto(path);
+            return;
+        }
+
+        first.ReplaceFile(path);
+        PhotosChanged();
     }
 
+    // Old "cover" API, kept for compatibility: removes the first photo.
     public void RemoveCoverImage()
+    {
+        EnsurePhotosEditable();
+
+        var first = OrderedPhotos.FirstOrDefault();
+        if (first is null)
+            return;
+
+        RemovePhoto(first.Id);
+    }
+
+    private void EnsurePhotosEditable()
     {
         if (Status == NewsStatus.Archived)
             throw new DomainException("Archived news cannot be edited.");
-
-        if (CoverImagePath is null)
-            return;
-
-        CoverImagePath = null;
-        UpdatedAt = Clock.UtcNow;
     }
+
+    // Keep positions 0, 1, 2, ... without gaps after a removal
+    private void Renumber()
+    {
+        var i = 0;
+        foreach (var p in OrderedPhotos)
+            p.MoveTo(i++);
+    }
+
+    private void PhotosChanged()
+    {
+        CoverImagePath = OrderedPhotos.FirstOrDefault()?.StorageKey;
+        UpdatedAt = Clock.UtcNow; // also changes the row version, so stale edits get a 409
+    }
+
+    // ---------- Slug, translations, status ----------
 
     private void RefreshSlug()
     {

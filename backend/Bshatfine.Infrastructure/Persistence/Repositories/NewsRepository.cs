@@ -64,6 +64,8 @@ public class NewsRepository(AppDbContext db) : INewsRepository
 
         var items = await query
             .Include(n => n.Translations)
+            .Include(n => n.Photos)
+            .AsSplitQuery()
             .AsNoTracking()
             .OrderByDescending(n => n.CreatedAt)
             .ThenBy(n => n.Id)
@@ -77,17 +79,23 @@ public class NewsRepository(AppDbContext db) : INewsRepository
     public Task<News?> GetByIdAsync(Guid id, CancellationToken ct) =>
         db.News
             .Include(n => n.Translations)
+            .Include(n => n.Photos)
+            .AsSplitQuery()
             .FirstOrDefaultAsync(n => n.Id == id, ct);
 
     public Task<News?> GetPublishedByIdAsync(Guid id, CancellationToken ct) =>
         db.News
             .Include(n => n.Translations)
+            .Include(n => n.Photos)
+            .AsSplitQuery()
             .AsNoTracking()
             .FirstOrDefaultAsync(n => n.Id == id && n.Status == NewsStatus.Published, ct);
 
     public Task<News?> GetPublishedBySlugAsync(string slug, CancellationToken ct) =>
         db.News
             .Include(n => n.Translations)
+            .Include(n => n.Photos)
+            .AsSplitQuery()
             .AsNoTracking()
             .FirstOrDefaultAsync(n => n.Slug == slug && n.Status == NewsStatus.Published, ct);
 

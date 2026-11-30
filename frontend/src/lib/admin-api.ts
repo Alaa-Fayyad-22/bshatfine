@@ -26,11 +26,19 @@ export type AdminNewsDto = {
   publishedAt: string | null;
   translations: TranslationDto[];
   // A same-origin path (/api/files/...); pass it through coverUrl().
+  // Always the first photo's address (null without photos).
   coverImageUrl: string | null;
-  // Changes after every successful change to the article. Sent back with a PUT
-  // so the API can refuse a save that would overwrite someone else's edit.
+  // Changes after every successful change to the article (photo changes too).
+  // Sent back with a PUT so the API can refuse a save that would overwrite
+  // someone else's edit.
   version: number;
+  // In display order; the first one is the cover. At most NEWS_PHOTOS_MAX.
+  photos: NewsPhotoDto[];
 };
+
+export type NewsPhotoDto = { id: string; url: string };
+
+export const NEWS_PHOTOS_MAX = 50;
 
 export { coverUrl } from "./cover";
 
@@ -170,6 +178,33 @@ export function uploadNewsCover(id: string, file: File): Promise<AdminNewsDto> {
 
 export function removeNewsCover(id: string): Promise<AdminNewsDto> {
   return request(`/news/${encodeURIComponent(id)}/cover`, { method: "DELETE" });
+}
+
+// Photos (the first one is the cover). Each call answers with the whole article,
+// whose `version` has changed: adopt it before the next save.
+// Adds ONE photo at the end: multipart/form-data, field "file".
+export function addNewsPhoto(id: string, file: File): Promise<AdminNewsDto> {
+  const body = new FormData();
+  body.append("file", file);
+  return request(`/news/${encodeURIComponent(id)}/photos`, { method: "POST", body });
+}
+
+export function removeNewsPhoto(id: string, photoId: string): Promise<AdminNewsDto> {
+  return request(`/news/${encodeURIComponent(id)}/photos/${encodeURIComponent(photoId)}`, {
+    method: "DELETE",
+  });
+}
+
+// "up" = one place earlier, "down" = one place later.
+export function moveNewsPhoto(
+  id: string,
+  photoId: string,
+  direction: "up" | "down",
+): Promise<AdminNewsDto> {
+  return request(
+    `/news/${encodeURIComponent(id)}/photos/${encodeURIComponent(photoId)}/move?direction=${direction}`,
+    { method: "POST" },
+  );
 }
 
 // ---------- Entries: history, projects, places, services (Admins and Editors) ----------

@@ -6,6 +6,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { directionOf, LanguageNote } from "@/components/LanguageNote";
 import { DEFAULT_COVER } from "@/components/NewsCover";
 import { Hero } from "@/components/site/Hero";
+import { NewsGallery } from "@/components/site/NewsGallery";
 import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
 import { coverUrl, getNewsBySlug, type NewsDto } from "@/lib/api";
@@ -120,13 +121,21 @@ export default async function Page({ params }: PageProps<"/[locale]/news/[slug]"
   }
 
   const cover = coverUrl(article.coverImageUrl);
+  // The photos, in order, shown in the slider at the top of the article. An
+  // article whose cover predates the gallery (or an older API) has no photos
+  // list: its cover is then the only photo. The hero band keeps the default
+  // News picture, so no photo appears twice.
+  const photos = (article.photos ?? [])
+    .map((p) => coverUrl(p.url))
+    .filter((url): url is string => url !== null);
+  if (photos.length === 0 && cover) photos.push(cover);
   const paragraphs = article.body.split(/\n{2,}/).filter((p) => p.trim() !== "");
 
   return (
     <>
       <Hero
-        image={cover ?? DEFAULT_COVER}
-        alt={cover ? article.title : t("defaultCoverAlt")}
+        image={DEFAULT_COVER}
+        alt={t("defaultCoverAlt")}
         crumbs={crumbs}
         kicker={
           <time dateTime={article.publishedAt}>
@@ -142,6 +151,7 @@ export default async function Page({ params }: PageProps<"/[locale]/news/[slug]"
       <section className="section">
         <div className="wrap">
           <article style={column}>
+            {photos.length > 0 && <NewsGallery photos={photos} title={article.title} />}
             <LanguageNote language={article.language} locale={locale} />
             <div
               lang={article.language}

@@ -1319,6 +1319,84 @@
   }
 }
 
+/* News article photo slider (components/site/NewsGallery). The frame has a fixed
+   ratio (4:3 on phones, 16:9 wider), so nothing moves while photos load, and the
+   photo is contained on a neutral background, so portraits are never cropped.
+   "Previous" sits at the inline start and "next" at the inline end: in Arabic
+   that puts "next" on the left. */
+.site .gallery {
+  outline: none;
+}
+.site .gallery:focus-visible .gallery-frame {
+  outline: 2px solid var(--pine);
+  outline-offset: 3px;
+}
+.site .gallery-frame {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: var(--stone);
+  touch-action: pan-y; /* vertical scrolling stays with the page; swipes are ours */
+}
+@media (min-width: 768px) {
+  .site .gallery-frame {
+    aspect-ratio: 16 / 9;
+  }
+}
+.site .gallery-slide {
+  position: absolute;
+  inset: 0;
+  visibility: hidden;
+}
+.site .gallery-slide.is-current {
+  visibility: visible;
+}
+.site .gallery-slide img {
+  object-fit: contain;
+}
+.site .gallery-nav {
+  position: absolute;
+  top: 50%;
+  inset-inline-start: 12px;
+  translate: 0 -50%;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(28 31 29 / 0.62);
+  color: var(--paper);
+  cursor: pointer;
+}
+.site .gallery-nav:hover {
+  background: rgb(28 31 29 / 0.85);
+}
+.site .gallery-nav:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.site .gallery-nav.next {
+  inset-inline-start: auto;
+  inset-inline-end: 12px;
+}
+/* The chevron points to the inline start; "next" points the other way, and
+   both flip in RTL. */
+.site .gallery-nav.next svg,
+.site .gallery[dir="rtl"] .gallery-nav.prev svg {
+  transform: scaleX(-1);
+}
+.site .gallery[dir="rtl"] .gallery-nav.next svg {
+  transform: none;
+}
+.site .gallery-count {
+  margin-top: 10px;
+  text-align: center;
+  font-size: 15px;
+  color: var(--muted);
+}
+
 /* Reduced motion: the hero photo stays at its final size (the scroll reveals
    are skipped in JavaScript, see components/site/Reveal). */
 @media (prefers-reduced-motion: reduce) {

@@ -12,17 +12,14 @@ import {
   getAdminNews,
   isPayloadTooLarge,
   publishNews,
-  removeNewsCover,
   republishNews,
   updateNews,
-  uploadNewsCover,
   type AdminNewsDto,
   type TranslationDto,
 } from "@/lib/admin-api";
-import { NewsCover } from "@/components/NewsCover";
-import { PHOTO_ACCEPT, PHOTO_ERROR_KEYS, prepareImage } from "@/lib/prepare-image";
 import { rateProblem, type Problem } from "@/lib/problem";
 import { DELETED_FLASH_KEY, DeleteNewsDialog } from "./DeleteNewsDialog";
+import { NewsPhotos } from "./NewsPhotos";
 import { isRateLimited, ProblemNotice } from "./ProblemNotice";
 import { StatusText } from "./StatusText";
 
@@ -38,9 +35,8 @@ type Busy =
   | "publish"
   | "archive"
   | "republish"
-  | "prepare"
-  | "upload"
-  | "removeCover"
+  // The photo manager is adding, moving or deleting photos (see NewsPhotos).
+  | "photos"
   | null;
 type Flash = "createdOk" | "publishedOk";
 
@@ -94,7 +90,6 @@ export function NewsForm({ id }: { id?: string }) {
   const [rate, setRate] = useState<Problem | null>(null);
   const [confirmArchive, setConfirmArchive] = useState(false);
   const [confirmRepublish, setConfirmRepublish] = useState(false);
-  const [confirmRemoveCover, setConfirmRemoveCover] = useState(false);
   const [deleting, setDeleting] = useState(false);
   // Someone else saved this article after it was loaded (the API answered 409).
   // What the person typed stays in the form until they choose to reload.
@@ -104,13 +99,11 @@ export function NewsForm({ id }: { id?: string }) {
   const conflictRef = useRef<HTMLDivElement | null>(null);
   const reloadBtnRef = useRef<HTMLButtonElement | null>(null);
   const [conflictFocus, setConflictFocus] = useState(0);
-  const fileRef = useRef<HTMLInputElement | null>(null);
   // Keyboard focus: the button that opens an inline confirmation disappears, so
   // focus moves into the panel, back to the opener on Cancel, and to the status
   // message once the action has happened.
   const archiveBtnRef = useRef<HTMLButtonElement | null>(null);
   const republishBtnRef = useRef<HTMLButtonElement | null>(null);
-  const removeCoverBtnRef = useRef<HTMLButtonElement | null>(null);
   const statusRef = useRef<HTMLDivElement | null>(null);
   const focusLater = (ref: { current: HTMLElement | null }) =>
     setTimeout(() => ref.current?.focus(), 0);
@@ -136,7 +129,8 @@ export function NewsForm({ id }: { id?: string }) {
 
   const archived = article?.status === "Archived";
   const waiting = isRateLimited(rate);
-  const readOnly = archived || busy !== null;
+  // Typing stays possible while photos upload: the text is only sent on save.
+  const readOnly = archived || (busy !== null && busy !== "photos");
 
   // Adopt an article the API returned: its fields AND its new version number,
   // so the next save is checked against the latest state, not the one loaded.
@@ -147,6 +141,20 @@ export function NewsForm({ id }: { id?: string }) {
     setArticle(dto);
     setValues(v);
     setBaseline(JSON.stringify(v));
+  }
+
+  // A photo change answers with the whole article and a NEW version: adopt it
+  // (and the photos), keeping whatever is typed in the form, so saving the text
+  // afterwards does not get a 409. Exception: if the saved text differs from the
+  // one this form was based on, someone else saved it meanwhile. Then the old
+  // version is kept on purpose, so the next save still gets the 409 (and the
+  // conflict message) instead of silently overwriting their edit.
+  function applyPhotos(dto: AdminNewsDto) {
+    setArticle((prev) => {
+      if (!prev) return dto;
+      const sameText = JSON.stringify(prev.translations) === JSON.stringify(dto.translations);
+      return sameText ? dto : { ...dto, translations: prev.translations, version: prev.version };
+    });
   }
 
   // Load the article when editing.
@@ -334,66 +342,6 @@ export function NewsForm({ id }: { id?: string }) {
     });
   }
 
-  // The file was chosen in the hidden input. It is checked, scaled down and
-  // re-encoded here first (see prepareImage), so a wrong file never costs an
-  // upload; the API still has the last word and its message is shown as is.
-  async function onCoverPicked(picked: File | undefined) {
-    if (fileRef.current) fileRef.current.value = ""; // allow picking the same file again
-    if (!picked) return;
-
-    // New article: a cover needs a saved draft, so it is saved first. Check
-    // that it can be before spending time on the photo.
-    const translations = article ? [] : toTranslations(values);
-    if (!article) {
-      if (translations.length === 0) {
-        setSuccess(null);
-        return setError(t("coverNeedContent"));
-      }
-      if (bodyTooLong()) return;
-    }
-
-    setBusy("prepare");
-    setError(null);
-    setRate(null);
-    setSuccess(null);
-    const prepared = await prepareImage(picked);
-    setBusy(null);
-    if (!prepared.ok) return setError(t(PHOTO_ERROR_KEYS[prepared.reason]));
-    const file = prepared.file;
-
-    if (article) {
-      return run("upload", async () => {
-        // Only the cover changes: keep whatever is typed in the form.
-        setArticle(await uploadNewsCover(article.id, file));
-        setSuccess(t("coverUploadedOk"));
-      });
-    }
-
-    return run("upload", async () => {
-      const created = await createNews(translations);
-      try {
-        await uploadNewsCover(created.id, file);
-      } catch (e) {
-        // The draft exists now. Stay here so the reason stays visible, adopt it
-        // and point the address bar at its edit URL without remounting.
-        apply(created);
-        window.history.replaceState(null, "", `/${locale}/admin/news/${created.id}`);
-        throw e;
-      }
-      goToEdit(created.id, "createdOk");
-    });
-  }
-
-  function removeCover() {
-    if (!article) return;
-    return run("removeCover", async () => {
-      setArticle(await removeNewsCover(article.id));
-      setConfirmRemoveCover(false);
-      setSuccess(t("coverRemovedOk"));
-      focusStatus();
-    });
-  }
-
   function onTabKey(e: KeyboardEvent<HTMLButtonElement>) {
     let next: Lang | null = null;
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") next = tab === "ar" ? "en" : "ar";
@@ -456,7 +404,7 @@ export function NewsForm({ id }: { id?: string }) {
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        if (!readOnly && !waiting) save();
+        if (!readOnly && busy === null && !waiting) save();
       }}
       noValidate
       className="max-w-3xl"
@@ -492,112 +440,18 @@ export function NewsForm({ id }: { id?: string }) {
         </p>
       )}
 
-      <section aria-labelledby={`${uid}-cover-title`} className="mt-8 border-t border-line pt-6">
-        <h2 id={`${uid}-cover-title`} className="font-medium">
-          {t("coverTitle")}
-        </h2>
-        <div className="mt-3 grid max-w-xl gap-4">
-          <div className="relative aspect-[3/2] overflow-hidden rounded-card bg-stone">
-            {article?.coverImageUrl ? (
-              <NewsCover
-                coverImageUrl={article.coverImageUrl}
-                title={t("coverPreviewAlt")}
-                sizes="(min-width: 768px) 36rem, 100vw"
-              />
-            ) : (
-              <p className="absolute inset-0 grid place-items-center px-4 text-center text-sm text-ink/70">
-                {t("coverNone")}
-              </p>
-            )}
-            {(busy === "prepare" || busy === "upload" || busy === "removeCover") && (
-              <p
-                role="status"
-                className="absolute inset-0 grid place-items-center bg-paper/80 font-medium"
-              >
-                {busy === "prepare"
-                  ? t("photoPreparing")
-                  : busy === "upload"
-                    ? t("coverUploading")
-                    : t("coverRemoving")}
-              </p>
-            )}
-          </div>
-          {!archived && (
-            <>
-              <p id={`${uid}-cover-hint`} className="text-sm text-ink/70">
-                {article ? t("coverHint") : t("coverHintNew")}
-              </p>
-              <input
-                ref={fileRef}
-                type="file"
-                accept={PHOTO_ACCEPT}
-                hidden
-                tabIndex={-1}
-                onChange={(e) => void onCoverPicked(e.target.files?.[0])}
-              />
-              <div className="flex flex-wrap items-center gap-3">
-                <button
-                  type="button"
-                  disabled={busy !== null || waiting}
-                  aria-describedby={`${uid}-cover-hint`}
-                  onClick={() => fileRef.current?.click()}
-                  className={`${button} border-pine bg-paper text-pine`}
-                >
-                  {article?.coverImageUrl ? t("coverReplace") : t("coverChoose")}
-                </button>
-                {article?.coverImageUrl && !confirmRemoveCover && (
-                  <button
-                    ref={removeCoverBtnRef}
-                    type="button"
-                    disabled={busy !== null || waiting}
-                    onClick={() => setConfirmRemoveCover(true)}
-                    className={`${button} border-alert-danger bg-paper text-alert-danger`}
-                  >
-                    {t("coverRemove")}
-                  </button>
-                )}
-              </div>
-              {article?.coverImageUrl && confirmRemoveCover && (
-                <div
-                  ref={focusOnMount}
-                  tabIndex={-1}
-                  role="alertdialog"
-                  aria-label={t("coverRemove")}
-                  onKeyDown={(e) => {
-                    if (!escapePressed(e, busy === null)) return;
-                    setConfirmRemoveCover(false);
-                    focusLater(removeCoverBtnRef);
-                  }}
-                  className="max-w-prose border border-alert-danger p-4 outline-none"
-                >
-                  <p>{t("coverRemoveConfirm")}</p>
-                  <div className="mt-3 flex flex-wrap gap-3">
-                    <button
-                      type="button"
-                      onClick={removeCover}
-                      disabled={busy !== null || waiting}
-                      className={`${button} border-alert-danger bg-alert-danger text-paper`}
-                    >
-                      {busy === "removeCover" ? t("coverRemoving") : t("coverRemoveYes")}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setConfirmRemoveCover(false);
-                        focusLater(removeCoverBtnRef);
-                      }}
-                      disabled={busy !== null || waiting}
-                      className={`${button} border-ink/40 bg-paper`}
-                    >
-                      {t("cancel")}
-                    </button>
-                  </div>
-                </div>
-              )}
-            </>
-          )}
-        </div>
-      </section>
+      <NewsPhotos
+        article={article}
+        locked={(busy !== null && busy !== "photos") || waiting}
+        onChange={applyPhotos}
+        onBusyChange={(on) => {
+          if (on) {
+            setError(null);
+            setSuccess(null);
+          }
+          setBusy(on ? "photos" : null);
+        }}
+      />
 
       <div
         role="tablist"

@@ -118,6 +118,32 @@ namespace Bshatfine.Infrastructure.Migrations
                     b.ToTable("News");
                 });
 
+            modelBuilder.Entity("Bshatfine.Domain.Entities.NewsPhoto", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("NewsId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NewsId", "Position");
+
+                    b.ToTable("NewsPhotos", (string)null);
+                });
+
             modelBuilder.Entity("Bshatfine.Domain.Entities.NewsTranslations", b =>
                 {
                     b.Property<Guid>("Id")
@@ -812,6 +838,15 @@ namespace Bshatfine.Infrastructure.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("Bshatfine.Domain.Entities.NewsPhoto", b =>
+                {
+                    b.HasOne("Bshatfine.Domain.Entities.News", null)
+                        .WithMany("Photos")
+                        .HasForeignKey("NewsId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Bshatfine.Domain.Entities.NewsTranslations", b =>
                 {
                     b.HasOne("Bshatfine.Domain.Entities.News", null)
@@ -901,6 +936,8 @@ namespace Bshatfine.Infrastructure.Migrations
 
             modelBuilder.Entity("Bshatfine.Domain.Entities.News", b =>
                 {
+                    b.Navigation("Photos");
+
                     b.Navigation("Translations");
                 });
 

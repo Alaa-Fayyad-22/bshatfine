@@ -68,5 +68,30 @@ public static class AdminNewsEndpoints
             var news = await service.RemoveCoverImageAsync(id, ct);
             return news is null ? Results.NotFound() : Results.Ok(news);
         });
+
+
+        // ---------- Photos (the first one is the cover) ----------
+        group.MapPost("/{id:guid}/photos", async (Guid id, IFormFile file, NewsService service, CancellationToken ct) =>
+        {
+            await using var stream = file.OpenReadStream();
+            var news = await service.AddPhotoAsync(id, stream, file.Length, ct);
+            return news is null ? Results.NotFound() : Results.Ok(news);
+        }).DisableAntiforgery()
+        .WithFormOptions(multipartBodyLengthLimit: 11 * 1024 * 1024)
+        .RequireRateLimiting(RateLimitPolicies.Uploads);
+
+        group.MapDelete("/{id:guid}/photos/{photoId:guid}", async (Guid id, Guid photoId, NewsService service, CancellationToken ct) =>
+        {
+            var news = await service.RemovePhotoAsync(id, photoId, ct);
+            return news is null ? Results.NotFound() : Results.Ok(news);
+        });
+
+        group.MapPost("/{id:guid}/photos/{photoId:guid}/move", async (Guid id, Guid photoId, string? direction,
+            NewsService service, CancellationToken ct) =>
+        {
+            var news = await service.MovePhotoAsync(id, photoId, direction, ct);
+            return news is null ? Results.NotFound() : Results.Ok(news);
+        });
+
     }
 }

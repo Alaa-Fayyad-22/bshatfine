@@ -16,6 +16,9 @@ public static class AuditActions
     public const string NewsRepublished = "news.republished";
     public const string NewsCoverSet = "news.cover.set";
     public const string NewsCoverRemoved = "news.cover.removed";
+    public const string NewsPhotoAdded = "news.photo.added";
+    public const string NewsPhotoRemoved = "news.photo.removed";
+    public const string NewsPhotoMoved = "news.photo.moved";
     public const string NewsDeleted = "news.deleted";
 
     // Users
