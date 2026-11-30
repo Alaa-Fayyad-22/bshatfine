@@ -501,9 +501,7 @@
     object-fit: cover;
     transition: opacity 0.3s;
   }
-  & .pcard:hover img {
-    opacity: 0.88;
-  }
+  
   & .pcard .t {
     font-family: var(--serif);
     font-size: 28px;
@@ -1402,5 +1400,26 @@
 @media (prefers-reduced-motion: reduce) {
   .site .hero .hero-zoom {
     transform: none !important;
+  }
+}
+
+/* Cards: light lift on hover, only on devices with a real mouse (not phones/tablets) */
+@media (hover: hover) and (pointer: fine) {
+  .site .pcard {
+    transition: transform 0.2s ease;
+  }
+  .site .pcard:hover,
+  .site .pcard:focus-within {
+    transform: translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site .pcard {
+    transition: none;
+  }
+  .site .pcard:hover,
+  .site .pcard:focus-within {
+    transform: none;
   }
 }
