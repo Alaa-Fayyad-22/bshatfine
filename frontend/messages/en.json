@@ -59,6 +59,16 @@
     "menu": "Menu",
     "logoAlt": "Bshatfine Municipality – بلدية بشتفين"
   },
+  "MobileMenu": {
+    "label": "Menu",
+    "close": "Close menu",
+    "report": "Report a problem",
+    "language": "Language",
+    "lang": {
+      "ar": "عربي",
+      "en": "English"
+    }
+  },
   "Forms": {
     "comingSoon": "This online service is coming soon. Please call or email the municipality.",
     "downloadSoon": "Coming soon: this form cannot be downloaded yet."

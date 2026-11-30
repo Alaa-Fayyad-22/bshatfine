@@ -1,89 +1,119 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { useLocale, useTranslations } from "next-intl";
 import { isNavItemActive, navItems } from "@/config/navigation";
 import { Link, usePathname } from "@/i18n/navigation";
+import { MenuSheet, type SheetPhase } from "./MenuSheet";
 
-const FOCUSABLE = "a[href], button:not([disabled])";
+// Same width as the slide-down in globals.css (.msheet-panel).
+const CLOSE_MS = 260;
+const REDUCED_CLOSE_MS = 160;
 
 // The header of the approved design: it lies on top of the hero photo (every
-// public page starts with one). Below 900px the six links fold into a panel
-// opened by the Menu button. While that panel is open the page behind cannot
-// scroll, Tab stays inside the header, and Escape, a link, navigating or
-// leaving the mobile layout closes it and returns focus to the Menu button.
+// public page starts with one). Wide screens show the links inline (.mainnav).
+// Below 901px they are hidden and the Menu button opens a bottom sheet
+// (MenuSheet). While the sheet is open the page behind cannot scroll, and it
+// closes with its X, the backdrop, Escape, a swipe down, the phone's Back
+// gesture, a link, or when the window grows to the wide layout; focus then
+// returns to the Menu button.
+//
+// Back gesture: opening pushes a history entry for the same URL, so Back only
+// closes the sheet. Closing it any other way goes back over that entry, and a
+// menu link navigates with `replace` over it, so no extra entry is left.
 export function Header() {
   const t = useTranslations("Nav");
   const th = useTranslations("Header");
   const locale = useLocale();
   const pathname = usePathname();
 
-  const [menuOpen, setMenuOpen] = useState(false);
-  const headerRef = useRef<HTMLElement>(null);
+  const [phase, setPhase] = useState<SheetPhase | "closed">("closed");
+  const shown = phase !== "closed";
   const buttonRef = useRef<HTMLButtonElement>(null);
+  // True while the sheet's own history entry is the current one.
+  const pushedRef = useRef(false);
 
-  // Navigating to another page closes the menu (state adjusted while rendering).
+  // Navigating to another page closes the sheet (state adjusted while rendering).
   const [prevPathname, setPrevPathname] = useState(pathname);
   if (pathname !== prevPathname) {
     setPrevPathname(pathname);
-    setMenuOpen(false);
+    setPhase("closed");
   }
 
-  useEffect(() => {
-    if (!menuOpen) return;
+  const openMenu = () => {
+    window.history.pushState({ bshMenu: true }, "");
+    pushedRef.current = true;
+    setPhase("open");
+  };
 
+  const closeMenu = useCallback(() => {
+    setPhase((p) => (p === "open" ? "closing" : p));
+    if (pushedRef.current) {
+      pushedRef.current = false;
+      window.history.back();
+    }
+  }, []);
+
+  // A menu link replaces the sheet's history entry with the new page.
+  const onNavigate = useCallback(() => {
+    pushedRef.current = false;
+    setPhase((p) => (p === "open" ? "closing" : p));
+  }, []);
+
+  // The slide-down ends: remove the sheet.
+  useEffect(() => {
+    if (phase !== "closing") return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const timer = window.setTimeout(() => setPhase("closed"), reduced ? REDUCED_CLOSE_MS : CLOSE_MS);
+    return () => window.clearTimeout(timer);
+  }, [phase]);
+
+  useEffect(() => {
+    if (!shown) return;
+
+    // Scroll lock. The page keeps its scrollbar's space (scrollbar-gutter), so
+    // nothing moves sideways on screens that have a visible scrollbar.
     const html = document.documentElement;
     const body = document.body;
-    const previous = { html: html.style.overflow, body: body.style.overflow };
+    const previous = { html: html.style.overflow, body: body.style.overflow, gutter: html.style.scrollbarGutter };
+    if (window.innerWidth > html.clientWidth) html.style.scrollbarGutter = "stable";
     html.style.overflow = "hidden";
     body.style.overflow = "hidden";
 
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        setMenuOpen(false);
-        return;
-      }
-      if (e.key !== "Tab") return;
-      const header = headerRef.current;
-      const focusable = Array.from(header?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []);
-      if (focusable.length === 0) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      const active = document.activeElement;
-      if (!header?.contains(active)) {
-        e.preventDefault();
-        first.focus();
-      } else if (e.shiftKey && active === first) {
-        e.preventDefault();
-        last.focus();
-      } else if (!e.shiftKey && active === last) {
-        e.preventDefault();
-        first.focus();
-      }
+    // Back gesture (or our own history.back()): close.
+    const onPopState = () => {
+      pushedRef.current = false;
+      setPhase((p) => (p === "open" ? "closing" : p));
     };
 
-    // Leaving the mobile layout (e.g. rotating a tablet) closes the menu.
+    // Growing to the wide layout (rotating a tablet, resizing a window): the
+    // sheet does not exist there, so it goes at once.
     const mq = window.matchMedia("(min-width: 901px)");
     const onChange = (e: MediaQueryListEvent) => {
-      if (e.matches) setMenuOpen(false);
+      if (!e.matches) return;
+      setPhase("closed");
+      if (pushedRef.current) {
+        pushedRef.current = false;
+        window.history.back();
+      }
     };
 
-    document.addEventListener("keydown", onKeyDown);
+    window.addEventListener("popstate", onPopState);
     mq.addEventListener("change", onChange);
     const returnTo = buttonRef.current;
     return () => {
       html.style.overflow = previous.html;
       body.style.overflow = previous.body;
-      document.removeEventListener("keydown", onKeyDown);
+      html.style.scrollbarGutter = previous.gutter;
+      window.removeEventListener("popstate", onPopState);
       mq.removeEventListener("change", onChange);
       returnTo?.focus({ preventScroll: true });
     };
-  }, [menuOpen]);
+  }, [shown]);
 
   return (
-    <header ref={headerRef} className="site-header">
+    <header className="site-header">
       <div className="wrap">
         <Link className="brand" href="/">
           <Image
@@ -101,18 +131,13 @@ export function Header() {
           />
         </Link>
 
-        <nav
-          className={menuOpen ? "mainnav open" : "mainnav"}
-          id="mainnav"
-          aria-label={th("mainNav")}
-        >
+        <nav className="mainnav" id="mainnav" aria-label={th("mainNav")}>
           {navItems.map((item) => {
             const active = isNavItemActive(pathname, item);
             return (
               <Link
                 key={item.key}
                 href={item.href}
-                onClick={() => setMenuOpen(false)}
                 className={active ? "active" : undefined}
                 aria-current={active ? "page" : undefined}
               >
@@ -152,14 +177,17 @@ export function Header() {
             ref={buttonRef}
             type="button"
             className="menu-btn"
-            aria-expanded={menuOpen}
-            aria-controls="mainnav"
-            onClick={() => setMenuOpen((open) => !open)}
+            aria-expanded={phase === "open"}
+            aria-controls="menu-sheet"
+            aria-haspopup="dialog"
+            onClick={() => (phase === "open" ? closeMenu() : phase === "closed" && openMenu())}
           >
             {th("menu")}
           </button>
         </div>
       </div>
+
+      {shown && <MenuSheet phase={phase} onClose={closeMenu} onNavigate={onNavigate} />}
     </header>
   );
 }
