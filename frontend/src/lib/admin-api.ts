@@ -125,8 +125,8 @@ export function listAdminNews(
   return request(`/news?${q}`);
 }
 
-// Drafts only; the API answers 400 (with a reason) for anything else, and the
-// cover photo goes with the article. 204 has no body.
+// Drafts and archived news only; the API answers 400 (with a reason) for
+// published news, and all the article's photos go with it. 204 has no body.
 export async function deleteNews(id: string): Promise<void> {
   await request<void>(`/news/${encodeURIComponent(id)}`, { method: "DELETE" });
 }

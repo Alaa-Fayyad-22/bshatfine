@@ -656,6 +656,15 @@ export function NewsForm({ id }: { id?: string }) {
                 {t("republish")}
               </button>
             )}
+            {/* Archived news can be deleted permanently (with its photos). */}
+            <button
+              type="button"
+              onClick={() => setDeleting(true)}
+              disabled={busy !== null || waiting}
+              className={`${button} border-alert-danger bg-paper text-alert-danger`}
+            >
+              {t("delete")}
+            </button>
           </div>
         )}
 
@@ -722,7 +731,7 @@ export function NewsForm({ id }: { id?: string }) {
               </button>
             )}
 
-            {/* Only drafts can be deleted; published news can only be archived. */}
+            {/* Drafts (and archived news, above) can be deleted; published news must be archived first. */}
             {article?.status === "Draft" && (
               <button
                 type="button"
@@ -753,6 +762,9 @@ export function NewsForm({ id }: { id?: string }) {
               >
                 {t("archive")}
               </button>
+            )}
+            {article?.status === "Published" && (
+              <p className="text-sm text-ink/70">{t("deletePublishedHint")}</p>
             )}
           </div>
         )}

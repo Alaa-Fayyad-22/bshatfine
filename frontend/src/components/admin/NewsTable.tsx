@@ -259,8 +259,11 @@ export function NewsTable({ page, status }: { page: number; status?: NewsStatus 
                         >
                           {t("edit")}
                         </Link>
-                        {/* Only drafts can be deleted; published and archived news can only be archived. */}
-                        {item.status === "Draft" && (
+                        {/* Drafts and archived news can be deleted; published news must be archived first. */}
+                        {item.status === "Published" && (
+                          <span className="ms-4 text-sm text-ink/70">{t("deletePublishedHint")}</span>
+                        )}
+                        {item.status !== "Published" && (
                           <button
                             type="button"
                             onClick={() => {

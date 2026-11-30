@@ -303,7 +303,7 @@ public class NewsService(INewsRepository repository, IFileStorage storage,
             await storage.DeleteAsync(key, ct);
 
         await audit.LogAsync(new AuditEvent(AuditActions.NewsDeleted, EntityType, id.ToString(),
-            Details: new { title }), ct);
+    Details: new { title, status = news.Status.ToString() }), ct);
 
         return true;
     }

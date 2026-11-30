@@ -2,21 +2,23 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { deleteNews } from "@/lib/admin-api";
+import { AdminApiError, deleteNews } from "@/lib/admin-api";
 import { toProblem, type Problem } from "@/lib/problem";
 import { Modal, useModalClose } from "./Modal";
 import { isRateLimited, ProblemNotice } from "./ProblemNotice";
 
-// Set by the edit page after it deleted a draft (value: the title); the list
+// Set by the edit page after it deleted an article (value: the title); the list
 // shows the success message once.
 export const DELETED_FLASH_KEY = "admin-news-deleted";
 
 const button =
   "inline-flex min-h-11 items-center justify-center rounded-control border px-5 font-semibold disabled:cursor-not-allowed disabled:opacity-50";
 
-// Confirmation for deleting a DRAFT. It names the article, says what is lost,
-// and keeps the server's own message on screen if the API refuses (for example a
-// 400 because the article was published meanwhile).
+// Confirmation for deleting a DRAFT or ARCHIVED article permanently, with all
+// its photos (published news must be archived first). It names the article,
+// says what is lost, and keeps the server's own message on screen if the API
+// refuses (for example a 400 because the article was published meanwhile, or a
+// 404 because someone else already deleted it).
 export function DeleteNewsDialog({
   id,
   title,
@@ -72,7 +74,9 @@ function Body({
     try {
       await deleteNews(id);
     } catch (e) {
-      setProblem(toProblem(e));
+      // A 404 has no message of its own: say what it means.
+      const gone = e instanceof AdminApiError && e.status === 404 && !e.detail;
+      setProblem(gone ? { kind: "detail", text: t("notFound") } : toProblem(e));
       sending.current = false;
       setBusy(false);
       return;

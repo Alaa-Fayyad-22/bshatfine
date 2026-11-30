@@ -258,9 +258,11 @@ public class News
 
     }
 
+    // Drafts and archived news can be deleted. Published news must be archived first,
+    // so a live article can't disappear with one click.
     public void EnsureCanBeDeleted()
     {
-        if (Status != NewsStatus.Draft)
-            throw new DomainException("Only drafts can be deleted. Archive published news instead.");
+        if (Status == NewsStatus.Published)
+            throw new DomainException("Published news cannot be deleted. Archive it first, then delete it.");
     }
 }

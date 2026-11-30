@@ -269,12 +269,25 @@ call :getver "/api/admin/news/%NEWS_ID%" admin.txt
 call :http 400 "Edit archived news is refused" PUT "/api/admin/news/%NEWS_ID%" admin.txt news-archived.json
 call :upload 400 "Cover upload - archived news is refused" admin.txt file "%IMG%" "%NEWS_COVER%"
 call :http 404 "Public - archived article hidden" GET "/api/news/%SLUG%?lang=en" - -
-call :http 400 "Delete news - archived is refused, only drafts" DELETE "/api/admin/news/%NEWS_ID%" admin.txt -
 call :http 200 "Republish" POST "/api/admin/news/%NEWS_ID%/republish" admin.txt -
 call :check ".publishedAt" "%PUBLISHED_AT%" "Republish - original publish date kept"
 call :check ".slug" "%SLUG%" "Republish - slug kept"
 call :http 200 "Public - republished article visible again" GET "/api/news/%SLUG%?lang=en" - -
 call :http 400 "Republish - twice is refused" POST "/api/admin/news/%NEWS_ID%/republish" admin.txt -
+
+REM --- Deleting: published news must be archived first, then it can be deleted (photos too) ---
+call :http 201 "Delete archived - create an article" POST "/api/admin/news" editor.txt news-ok.json
+call :json ".id"
+set "DA_ID=%VAL%"
+call :upload 200 "Delete archived - add a photo" editor.txt file "%IMG%" "/api/admin/news/%DA_ID%/photos"
+call :json ".photos[0].url"
+set "DA_PHOTO=%VAL%"
+call :http 200 "Delete archived - publish" POST "/api/admin/news/%DA_ID%/publish" editor.txt -
+call :http 400 "Delete news - a published article is refused, archive first" DELETE "/api/admin/news/%DA_ID%" editor.txt -
+call :http 200 "Delete archived - archive" POST "/api/admin/news/%DA_ID%/archive" editor.txt -
+call :http 204 "Delete news - an archived article, as Editor" DELETE "/api/admin/news/%DA_ID%" editor.txt -
+call :http 404 "Delete archived - the article is gone" GET "/api/admin/news/%DA_ID%" admin.txt -
+call :http 404 "Delete archived - its photo file is gone too" GET "%DA_PHOTO%" - -
 
 REM ==================================================================
 echo.
