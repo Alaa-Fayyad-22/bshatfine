@@ -328,20 +328,32 @@ export async function getNoticeArchive(
 }
 
 // The urgent banner of every public page (at most 5, the API's own limit).
-// Cached for at most a minute: a new urgent notice shows up within about 60
-// seconds without every page view calling the API. Short-lived on purpose
-// (expire under 5 minutes): Next.js then reads it at request time instead of
-// baking it into a prerendered page. Thrown errors are never cached.
-export async function getUrgentNotices(locale: string): Promise<NoticeSummaryDto[]> {
+//
+// Part of the prerendered page on purpose: the banner sits ABOVE the header, so
+// if it streamed in after the first paint (a request-time "hole") it would push
+// the whole page down (CLS up to 1.0). An `expire` of at least 5 minutes lets
+// Next.js bake it into the static HTML; `revalidate: 60` regenerates that HTML
+// in the background, so a new or ended urgent notice still shows up within
+// about a minute.
+//
+// Never throws: when the API cannot be reached the banner is simply absent,
+// and that answer is kept for 30 seconds only, so a page rendered while the
+// API was down does not stay without its banner.
+export async function getUrgentNotices(locale: string): Promise<NoticeSummaryDto[] | null> {
   "use cache";
-  cacheLife({ stale: 30, revalidate: 60, expire: 120 });
-
-  const res = await fetch(`${API_URL}/api/notices/urgent?lang=${locale}`, {
-    headers: upstreamHeaders(),
-    signal: AbortSignal.timeout(3000),
-  });
-  if (!res.ok) throw new Error(`Failed to load urgent notices: ${res.status}`);
-  return res.json();
+  try {
+    const res = await fetch(`${API_URL}/api/notices/urgent?lang=${locale}`, {
+      headers: upstreamHeaders(),
+      signal: AbortSignal.timeout(3000),
+    });
+    if (!res.ok) throw new Error(`Failed to load urgent notices: ${res.status}`);
+    const notices: unknown = await res.json();
+    cacheLife({ stale: 30, revalidate: 60, expire: 3600 });
+    return Array.isArray(notices) ? (notices as NoticeSummaryDto[]) : [];
+  } catch {
+    cacheLife({ stale: 30, revalidate: 30, expire: 3600 });
+    return null;
+  }
 }
 
 // null when the notice is missing or unpublished (404); other failures throw.

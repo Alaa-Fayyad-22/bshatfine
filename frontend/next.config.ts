@@ -87,6 +87,18 @@ const nextConfig: NextConfig = {
     // src/components/SiteImage.tsx: the optimizer's server-side fetch would not
     // carry the proxy secret, and the API already serves them resized.
     localPatterns: [{ pathname: "/images/**", search: "" }],
+    // AVIF first (smallest), WebP for browsers without AVIF.
+    formats: ["image/avif", "image/webp"],
+    // Next 16 only serves qualities listed here: 60 for the decorative photos
+    // (PHOTO_QUALITY in src/components/site/Photo.tsx), 75 (the default) for
+    // everything else, such as the logo.
+    qualities: [60, 75],
+    // The widths a photo can be served at. Next's defaults plus 480 and 560
+    // (cards and wall tiles of 220-280 CSS px on 2x screens) and 1536 (a full
+    // width photo on a 768 px tablet at 2x), so no screen downloads much more
+    // than twice the width it shows.
+    imageSizes: [32, 48, 64, 96, 128, 256, 384, 480, 560],
+    deviceSizes: [640, 750, 828, 1080, 1200, 1536, 1920, 2048, 3840],
   },
   turbopack: {
     // Normally `createNextIntlPlugin()` from "next-intl/plugin" adds this alias.

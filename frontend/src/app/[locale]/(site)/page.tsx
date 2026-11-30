@@ -5,7 +5,14 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { EventRows } from "@/components/site/EventRows";
 import { Hero } from "@/components/site/Hero";
 import { Notices } from "@/components/site/Notices";
-import { CARD_SIZES, Photo, photoSrc, type PhotoName } from "@/components/site/Photo";
+import {
+  BAND_SIZES,
+  CARD_SIZES,
+  Photo,
+  photoSrc,
+  WALL_SIZES,
+  type PhotoName,
+} from "@/components/site/Photo";
 import { HOME_NOTICES } from "@/config/notices";
 import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
@@ -138,6 +145,7 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
           <div style={{ flex: "999 1 640px", minWidth: 0 }} className="rail">
             {RAIL.map((card) => (
               <Link key={card.key} className="pcard" href={card.href} data-reveal>
+                {/* The rail cards are 280 CSS px wide at every screen size (globals.css .rail img). */}
                 <Photo name={card.key} alt={t(`discover.cards.${card.key}.alt`)} sizes="280px" />
                 <span className="label">{t(`discover.cards.${card.key}.label`)}</span>
                 <span className="t">{t(`discover.cards.${card.key}.title`)}</span>
@@ -213,7 +221,7 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
           <Photo
             name="council"
             alt={t("mayor.alt")}
-            sizes="(max-width: 700px) 100vw, 50vw"
+            sizes={BAND_SIZES}
             style={{ flex: "1 1 520px", minWidth: 0, height: 460, objectFit: "cover" }}
           />
           <div
@@ -270,7 +278,7 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
                 key={name}
                 name={name}
                 alt={t(`wall.alts.${name}`)}
-                sizes="(max-width: 700px) 50vw, 220px"
+                sizes={WALL_SIZES}
               />
             ))}
           </div>

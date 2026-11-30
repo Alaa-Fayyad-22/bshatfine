@@ -6,6 +6,7 @@ import { Link } from "@/i18n/navigation";
 import type { EventSummaryDto } from "@/lib/api";
 import { coverUrl } from "@/lib/cover";
 import { formatEventWhen } from "@/lib/event-time";
+import { LIST_CARD_SIZES, qualityFor } from "./Photo";
 
 // The picture of an event without a cover of its own.
 export const EVENT_DEFAULT_COVER = "/images/festival.jpg";
@@ -33,7 +34,8 @@ export function EventCard({ event }: { event: EventSummaryDto }) {
           alt={cover ? event.title : t("defaultCoverAlt")}
           width={840}
           height={560}
-          sizes="(max-width: 700px) 100vw, 440px"
+          sizes={LIST_CARD_SIZES}
+          quality={cover ? undefined : qualityFor(EVENT_DEFAULT_COVER)}
           style={{ height: 240 }}
         />
         <span style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px 14px" }}>

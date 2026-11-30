@@ -8,7 +8,7 @@ import { directionOf, LanguageNote } from "@/components/LanguageNote";
 import { DEFAULT_COVER } from "@/components/NewsCover";
 import { Hero } from "@/components/site/Hero";
 import { Notices } from "@/components/site/Notices";
-import { photoSrc } from "@/components/site/Photo";
+import { LIST_CARD_SIZES, photoSrc, qualityFor } from "@/components/site/Photo";
 import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
 import { coverUrl, getNews, type NewsPage } from "@/lib/api";
@@ -125,7 +125,8 @@ async function NewsList({
                   alt={cover ? item.title : t("defaultCoverAlt")}
                   width={840}
                   height={560}
-                  sizes="(max-width: 700px) 100vw, 440px"
+                  sizes={LIST_CARD_SIZES}
+                  quality={cover ? undefined : qualityFor(DEFAULT_COVER)}
                   style={{ height: 260 }}
                 />
                 <span className="label">

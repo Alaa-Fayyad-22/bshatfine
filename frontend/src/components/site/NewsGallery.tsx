@@ -27,9 +27,9 @@ function Chevron() {
 // Wraps around at both ends. No autoplay.
 //
 // Only the current photo and its two neighbours are in the page: the current
-// one loads eagerly (the first one with high priority), the neighbours load
-// eagerly too but stay hidden, so the next click is instant; the others are
-// not loaded until they become a neighbour.
+// one loads eagerly, the neighbours load eagerly too but stay hidden, so the
+// next click is instant; the others are not loaded until they become a
+// neighbour. None is high priority: that is the hero photo above (the LCP).
 export function NewsGallery({
   photos,
   title,
@@ -115,8 +115,9 @@ export function NewsGallery({
                 alt={many ? t("alt", { n, total: of, title }) : title}
                 fill
                 sizes="(min-width: 860px) 760px, 100vw"
+                // Eager, but not high priority: the hero photo above it is the
+                // page's one high-priority image (its LCP).
                 loading="eager"
-                fetchPriority={i === 0 ? "high" : undefined}
               />
             </div>
           );

@@ -92,8 +92,11 @@ export function Header() {
             width={648}
             height={275}
             sizes="170px"
-            // Always at the top of the page: load it at once, not lazily.
+            // Always at the top of the page: load it at once, not lazily, but
+            // with low priority so it never competes with the hero photo (the
+            // page's LCP). "low" also stops React from preloading it in <head>.
             loading="eager"
+            fetchPriority="low"
             style={{ height: 72, width: "auto" }}
           />
         </Link>
