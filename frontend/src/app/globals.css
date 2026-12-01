@@ -104,6 +104,9 @@
   html:has(.site) {
     background-color: var(--ink);
   }
+  body:has(.site) {
+    background-color: var(--ink);
+  }
 
   body {
     background-color: var(--paper);
@@ -143,6 +146,8 @@
 .site {
   font-size: 16px;
   line-height: 1.6;
+  background-color: var(--color-paper, #f4f1ec);  /* the paper colour, so the page looks the same */
+  min-height: 100dvh; 
 
   /* Tailwind's reset is global; these put back the browser defaults the
      reference was designed on, so sizes come out the same. */
