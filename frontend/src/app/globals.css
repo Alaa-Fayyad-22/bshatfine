@@ -95,6 +95,16 @@
     }
   }
 
+  /* Public site: the canvas (what shows beyond the page: the bounce, and on
+     iPhones the strip behind Safari's toolbar and the home indicator) takes
+     the footer's colour. Without a background on html, the body's paper
+     colour would paint the canvas and show as a white bar under the footer.
+     The body keeps its own paper background, so the page looks the same.
+     The admin (no .site) keeps the paper canvas. */
+  html:has(.site) {
+    background-color: var(--ink);
+  }
+
   body {
     background-color: var(--paper);
     color: var(--ink);
@@ -174,10 +184,12 @@
   & select {
     font-family: inherit;
   }
+  /* Side padding never smaller than the iPhone's safe area (landscape notch,
+     viewport-fit=cover); 0 everywhere else, so nothing changes there. */
   & .wrap {
     max-width: 1320px;
     margin: 0 auto;
-    padding: 0 40px;
+    padding: 0 max(40px, env(safe-area-inset-right)) 0 max(40px, env(safe-area-inset-left));
   }
   & .label {
     font-size: 12px;
@@ -1233,7 +1245,12 @@
     object-fit: cover;
   }
 
-  /* Footer */
+  /* Footer. Its own bottom padding is the iPhone's home-indicator area (0
+     elsewhere), added to the .wrap padding, so its colour reaches the bottom
+     edge and the legal line stays clear of the indicator. */
+  & footer.dark {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
   & footer .wrap {
     padding-top: 90px;
     padding-bottom: 36px;
@@ -1461,7 +1478,7 @@
   & .toast {
     position: fixed;
     left: 50%;
-    bottom: 28px;
+    bottom: calc(28px + env(safe-area-inset-bottom));
     transform: translateX(-50%);
     background: var(--ink);
     color: var(--paper);
@@ -1545,7 +1562,7 @@
 
   @media (max-width: 700px) {
     & .wrap {
-      padding: 0 20px;
+      padding: 0 max(20px, env(safe-area-inset-right)) 0 max(20px, env(safe-area-inset-left));
     }
     & .hero {
       height: 640px;
