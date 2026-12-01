@@ -3,6 +3,7 @@ import { Amiri, Cormorant_Garamond, IBM_Plex_Sans_Arabic, Jost } from "next/font
 import { notFound } from "next/navigation";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { UrgentPrepaint } from "@/components/site/UrgentPrepaint";
 import { getDirection, routing } from "@/i18n/routing";
 import "../globals.css";
 
@@ -71,6 +72,12 @@ export default async function LocaleLayout({
       dir={getDirection(locale)}
       className={`${cormorant.variable} ${jost.variable} ${amiri.variable} ${plexArabic.variable}`}
     >
+      <head>
+        {/* The urgent banner's "hide closed notices before the first paint"
+            CSS (see urgent-prepaint.ts). Once, here in the root layout; it is
+            only in the server HTML, never created by React on the client. */}
+        <UrgentPrepaint />
+      </head>
       <body className="flex min-h-dvh flex-col">
         <NextIntlClientProvider>
           <a

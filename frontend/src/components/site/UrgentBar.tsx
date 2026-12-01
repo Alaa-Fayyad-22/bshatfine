@@ -56,7 +56,8 @@ function subscribe(onChange: () => void) {
 }
 
 // The server knows nothing about closed notices: it renders them all, and the
-// script in UrgentNotices hides the closed ones before the first paint.
+// script in the root layout's <head> (urgent-prepaint.ts) hides the closed ones
+// before the first paint.
 const serverSnapshot = () => "";
 
 export function UrgentBar({
@@ -65,6 +66,7 @@ export function UrgentBar({
   kicker,
   closeLabel,
   closeText,
+  moreText,
 }: {
   items: UrgentItem[];
   label: string;
@@ -72,6 +74,8 @@ export function UrgentBar({
   // "Hide this notice: {title}" with the title filled in, per notice id.
   closeLabel: Record<string, string>;
   closeText: string;
+  // Spoken after "+N" on the phone/tablet "more" link.
+  moreText: string;
 }) {
   const dismissed = useSyncExternalStore(subscribe, readDismissed, serverSnapshot);
   const hidden = new Set(dismissed ? dismissed.split(",") : []);
@@ -80,6 +84,14 @@ export function UrgentBar({
 
   // A labelled region, NOT role="alert": it must not interrupt screen readers
   // on every page they open.
+  //
+  // Phones and tablets (globals.css, max-width 900px): each notice is one line
+  // (badge, title cut with an ellipsis, close); the area and "valid until" are
+  // left for the notice page. The link's text stays the full title, so its
+  // accessible name is never cut. At most two open notices are shown; the
+  // others are counted into the "+N" row under them (a CSS counter, so N is
+  // right before hydration too; which ones are open: urgent-prepaint.ts).
+  // Wide screens never show that row.
   return (
     <section className="urgent-bar" aria-label={label}>
       <ul>
@@ -122,6 +134,13 @@ export function UrgentBar({
           </li>
         ))}
       </ul>
+      <div className="urgent-more">
+        <div className="wrap">
+          <Link href="/notices">
+            <span className="urgent-more-n" /><span className="sr-only">{moreText}</span>
+          </Link>
+        </div>
+      </div>
     </section>
   );
 }

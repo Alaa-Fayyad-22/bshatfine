@@ -5,11 +5,14 @@ import Image from "next/image";
 import { useLocale, useTranslations } from "next-intl";
 import { isNavItemActive, navItems } from "@/config/navigation";
 import { Link, usePathname } from "@/i18n/navigation";
-import { MenuSheet, type SheetPhase } from "./MenuSheet";
+import { BurgerLines, MenuSheet, type SheetPhase } from "./MenuSheet";
 
 // Same width as the slide-down in globals.css (.msheet-panel).
 const CLOSE_MS = 260;
 const REDUCED_CLOSE_MS = 160;
+// Phones and tablets: below this scroll the header is transparent, above it frosted.
+const FROST_AT = 24;
+const MOBILE_QUERY = "(max-width: 900px)";
 
 // The header of the approved design: it lies on top of the hero photo (every
 // public page starts with one). Wide screens show the links inline (.mainnav).
@@ -22,6 +25,12 @@ const REDUCED_CLOSE_MS = 160;
 // Back gesture: opening pushes a history entry for the same URL, so Back only
 // closes the sheet. Closing it any other way goes back over that entry, and a
 // menu link navigates with `replace` over it, so no extra entry is left.
+//
+// Phones and tablets only (CSS, max-width 900px): the header sticks to the top
+// of the screen (the urgent banner above it scrolls away), the language links
+// live in the sheet instead, the Menu button is a burger, and after 24px of
+// scrolling the header gets a frosted dark-pine background and shrinks to a
+// 64px bar with a 44px logo (`scrolled`; transforms only, see globals.css).
 export function Header() {
   const t = useTranslations("Nav");
   const th = useTranslations("Header");
@@ -59,6 +68,29 @@ export function Header() {
   const onNavigate = useCallback(() => {
     pushedRef.current = false;
     setPhase((p) => (p === "open" ? "closing" : p));
+  }, []);
+
+  // Frosted background once the page has scrolled (phones and tablets only).
+  // A passive listener; the class is set at most once per frame.
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia(MOBILE_QUERY);
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      setScrolled(mq.matches && window.scrollY > FROST_AT);
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    schedule();
+    window.addEventListener("scroll", schedule, { passive: true });
+    mq.addEventListener("change", schedule);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", schedule);
+      mq.removeEventListener("change", schedule);
+    };
   }, []);
 
   // The slide-down ends: remove the sheet.
@@ -113,7 +145,7 @@ export function Header() {
   }, [shown]);
 
   return (
-    <header className="site-header">
+    <header className={scrolled ? "site-header scrolled" : "site-header"}>
       <div className="wrap">
         <Link className="brand" href="/">
           <Image
@@ -173,21 +205,25 @@ export function Header() {
           >
             EN
           </Link>
+          {/* While the sheet is open this button is hidden and the sheet shows
+              the same button, as an X, in the same place above its backdrop
+              (its close control). So there is only ever one X. */}
           <button
             ref={buttonRef}
             type="button"
-            className="menu-btn"
+            className={shown ? "menu-btn under-sheet" : "menu-btn"}
+            aria-label={th("openMenu")}
             aria-expanded={phase === "open"}
             aria-controls="menu-sheet"
             aria-haspopup="dialog"
-            onClick={() => (phase === "open" ? closeMenu() : phase === "closed" && openMenu())}
+            onClick={() => phase === "closed" && openMenu()}
           >
-            {th("menu")}
+            <BurgerLines />
           </button>
         </div>
       </div>
 
-      {shown && <MenuSheet phase={phase} onClose={closeMenu} onNavigate={onNavigate} />}
+      {shown && <MenuSheet phase={phase} onClose={closeMenu} onNavigate={onNavigate} anchorRef={buttonRef} />}
     </header>
   );
 }

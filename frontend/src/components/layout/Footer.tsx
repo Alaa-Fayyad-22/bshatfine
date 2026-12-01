@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { getLocale } from "next-intl/server";
 import { Photo } from "@/components/site/Photo";
@@ -7,9 +7,20 @@ import { loginHref } from "@/config/navigation";
 import { Link } from "@/i18n/navigation";
 import { telHref } from "@/lib/site-meta";
 import { getSettings } from "@/lib/site-settings";
+import { FooterSections } from "./FooterSections";
 
 // The dark footer of the approved design: logo and contact line, two link
 // columns, the newsletter form and the legal line.
+//
+// Each column with a heading is a <details> section (FooterSections):
+//  - phones (below 600px): collapsible, closed, the heading a 48px row with a
+//    chevron; the logo, address, phone (tel:) and email stay visible;
+//  - tablets (600-899px): two columns side by side, sections always open;
+//  - wide screens: exactly the original layout; the open <details> and its
+//    heading render like the original label and links (globals.css).
+// The server HTML has every section open, so wide screens never change before
+// hydration; phones close them once hydrated (without JavaScript they stay
+// open and can still be closed and opened).
 export function Footer() {
   const t = useTranslations("Footer");
   const tn = useTranslations("Nav");
@@ -18,9 +29,10 @@ export function Footer() {
 
   return (
     <footer className="dark">
+      <FooterSections />
       <div className="wrap">
         <div className="fcols">
-          <div className="fcol" style={{ flex: "1 1 280px", maxWidth: 360 }}>
+          <div className="fcol fcol-contact" style={{ flex: "1 1 280px", maxWidth: 360 }}>
             <Photo
               name="logoWhite"
               alt={th("logoAlt")}
@@ -32,31 +44,34 @@ export function Footer() {
               <SavedDetails hall={t("hall")} />
             </Suspense>
           </div>
-          <div className="fcol" style={{ flex: "1 1 150px" }}>
-            <span className="label">{t("village")}</span>
-            <Link href="/discover">{tn("discover")}</Link>
-            <Link href="/events">{tn("events")}</Link>
-            <Link href="/news">{tn("news")}</Link>
+          <div className="fcol fcol-village" style={{ flex: "1 1 150px" }}>
+            <Section heading={t("village")}>
+              <Link href="/discover">{tn("discover")}</Link>
+              <Link href="/events">{tn("events")}</Link>
+              <Link href="/news">{tn("news")}</Link>
+            </Section>
           </div>
-          <div className="fcol" style={{ flex: "1 1 150px" }}>
-            <span className="label">{t("municipality")}</span>
-            <Link href="/municipality">{t("council")}</Link>
-            <Link href="/services">{t("servicesForms")}</Link>
-            <Link href="/report">{t("report")}</Link>
-            <Link href="/contact">{tn("contact")}</Link>
+          <div className="fcol fcol-muni" style={{ flex: "1 1 150px" }}>
+            <Section heading={t("municipality")}>
+              <Link href="/municipality">{t("council")}</Link>
+              <Link href="/services">{t("servicesForms")}</Link>
+              <Link href="/report">{t("report")}</Link>
+              <Link href="/contact">{tn("contact")}</Link>
+            </Section>
           </div>
           <SiteForm
-            className="fcol"
+            className="fcol fcol-news"
             style={{ flex: "1 1 280px", maxWidth: 360 }}
             doneStyle={{ borderColor: "var(--gold)", color: "var(--gold)", padding: "12px 14px" }}
             message={tf("comingSoon")}
           >
-            <span className="label">{t("newsByEmail")}</span>
-            <label htmlFor="nl-email">{t("newsletterText")}</label>
-            <div className="nl">
-              <input id="nl-email" type="email" placeholder={t("emailPlaceholder")} required />
-              <button type="submit">{t("subscribe")}</button>
-            </div>
+            <Section heading={t("newsByEmail")}>
+              <label htmlFor="nl-email">{t("newsletterText")}</label>
+              <div className="nl">
+                <input id="nl-email" type="email" placeholder={t("emailPlaceholder")} required />
+                <button type="submit">{t("subscribe")}</button>
+              </div>
+            </Section>
           </SiteForm>
         </div>
         <div className="legal">
@@ -68,6 +83,34 @@ export function Footer() {
         </div>
       </div>
     </footer>
+  );
+}
+
+// A footer column: its heading (the summary) and its content. Open in the
+// server HTML; see FooterSections for phones.
+function Section({ heading, children }: { heading: string; children: ReactNode }) {
+  return (
+    <details className="fsec" open>
+      <summary>
+        <span className="label">{heading}</span>
+        {/* Points to the reading end when closed, down when open (globals.css). */}
+        <svg
+          className="fsec-chev"
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M9 5l7 7-7 7" />
+        </svg>
+      </summary>
+      <div className="fsec-body">{children}</div>
+    </details>
   );
 }
 
@@ -101,7 +144,7 @@ function Details({
   hours?: string | null;
 }) {
   return (
-    <p style={{ margin: "8px 0 0", lineHeight: 1.8, whiteSpace: "pre-line" }}>
+    <p className="fcontact" style={{ margin: "8px 0 0", lineHeight: 1.8, whiteSpace: "pre-line" }}>
       {address || hall}
       {(phone || email) && (
         <>

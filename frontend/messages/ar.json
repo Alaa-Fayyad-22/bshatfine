@@ -57,6 +57,7 @@
   "Header": {
     "mainNav": "القائمة الرئيسية",
     "menu": "القائمة",
+    "openMenu": "فتح القائمة",
     "logoAlt": "بلدية بشتفين – Bshatfine Municipality"
   },
   "MobileMenu": {
@@ -95,6 +96,7 @@
     "urgentKicker": "عاجل",
     "close": "إخفاء هذا الإعلان",
     "closeLabel": "إخفاء هذا الإعلان: {title}",
+    "moreUrgent": "إعلانات عاجلة أخرى",
     "readMore": "قراءة الإعلان",
     "validUntil": "ساري حتى {date}",
     "validFrom": "ابتداءً من {date}",

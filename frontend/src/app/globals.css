@@ -17,6 +17,7 @@
   --color-line: #dcd5c9; /* 1px borders */
   --color-muted: #5e5850; /* secondary text */
   --color-pine: #4f5a24; /* primary */
+  --color-pine-dark: #3b4221; /* pine darkened with ink: frosted header */
   --color-clay: #94501f; /* accent */
   --color-gold: #d9b98c; /* accent on dark */
 
@@ -58,6 +59,8 @@
   --line: #dcd5c9;
   --muted: #5e5850;
   --pine: #4f5a24;
+  /* Pine darkened with ink (60/40): the phone/tablet header's frosted bar. */
+  --pine-dark: #3b4221;
   --clay: #94501f;
   --gold: #d9b98c;
 }
@@ -340,12 +343,92 @@
     letter-spacing: 3px;
   }
   @media (max-width: 900px) {
+    /* The burger (lines: .burger below). A 44x44 tap target. */
     & .menu-btn {
       display: inline-flex !important;
+      width: 44px;
+      justify-content: center;
     }
-    /* Phones and tablets: the links are in the bottom sheet (.msheet below). */
-    & .mainnav {
+    /* While the sheet is open it draws this button, as an X, in this place. */
+    & .menu-btn.under-sheet {
+      visibility: hidden;
+    }
+    /* Phones and tablets: the links and the language switch are in the
+       bottom sheet (.msheet below). */
+    & .mainnav,
+    & .tools > a,
+    & .tools > span {
       display: none;
+    }
+    /* Sticky header. It takes no room (height 0, its bar overflows), so the
+       hero still starts under it exactly as before: nothing moves on load.
+       The urgent banner sits above its parent and scrolls away first. */
+    & .site-header {
+      position: sticky;
+      height: 0;
+    }
+    & .site-header .wrap {
+      position: relative;
+    }
+    /* Transparent at the top; after 24px of scrolling (Header: `scrolled`) a
+       frosted dark-pine bar fades in (opacity only). 80% --pine-dark keeps
+       the white logo and burger readable over any content, white included
+       (about 5.8:1 at worst). Without backdrop-filter: a nearly solid bar. */
+    & .site-header .wrap::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background: color-mix(in srgb, var(--pine-dark) 80%, transparent);
+      -webkit-backdrop-filter: blur(12px);
+      backdrop-filter: blur(12px);
+      opacity: 0;
+      transition:
+        opacity 250ms ease-out,
+        clip-path 250ms var(--ease-soft);
+      pointer-events: none;
+    }
+    @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+      & .site-header .wrap::before {
+        background: color-mix(in srgb, var(--pine-dark) 95%, transparent);
+      }
+    }
+    & .site-header.scrolled .wrap::before {
+      opacity: 1;
+    }
+    /* Compact when scrolled: the 124px bar (26px + 72px logo + 26px) becomes
+       64px, the logo 44px tall, the burger stays 44x44 and centred. Only
+       transform and clip-path change, never layout: the header still takes
+       no room, so nothing on the page moves (no CLS). */
+    & .site-header .brand,
+    & .site-header .tools {
+      transition: transform 250ms var(--ease-soft);
+    }
+    & .site-header .brand {
+      transform-origin: left top;
+    }
+    &:dir(rtl) .site-header .brand {
+      transform-origin: right top;
+    }
+    /* Logo: 72 -> 44px (scale 44/72), its top from 26px to (64 - 44) / 2. */
+    & .site-header.scrolled .brand {
+      transform: translateY(-16px) scale(0.6111);
+    }
+    /* Burger centre: from 26 + 72 / 2 = 62px to 64 / 2 = 32px. */
+    & .site-header.scrolled .tools {
+      transform: translateY(-30px);
+    }
+    & .site-header.scrolled .wrap::before {
+      clip-path: inset(0 0 calc(100% - 64px) 0);
+    }
+    @media (prefers-reduced-motion: reduce) {
+      & .site-header .brand,
+      & .site-header .tools {
+        transition: none;
+      }
+      & .site-header .wrap::before {
+        transition: opacity 250ms ease-out;
+      }
     }
   }
 
@@ -870,6 +953,74 @@
   & .urgent-bar :focus-visible {
     outline-color: #fff;
   }
+  /* The "+N" row: phones and tablets only, shown by urgent-prepaint.ts when a
+     third notice is open. */
+  & .urgent-bar .urgent-more {
+    display: none;
+  }
+  /* Phones and tablets: one line per notice, 48px (badge, title with an
+     ellipsis, 44x44 close). The area and "valid until" stay on the notice
+     page. N in "+N" is a counter: every open notice adds one, minus the two
+     shown (closed ones are display: none and add nothing). */
+  @media (max-width: 900px) {
+    & .urgent-bar {
+      counter-reset: urgent-more -2;
+    }
+    & .urgent-bar li[data-urgent-id] {
+      counter-increment: urgent-more;
+    }
+    & .urgent-bar .urgent-item {
+      align-items: center;
+      gap: 10px;
+      min-height: 48px;
+      padding-top: 2px;
+      padding-bottom: 2px;
+    }
+    & .urgent-bar .urgent-text {
+      flex-wrap: nowrap;
+      align-items: center;
+      gap: 10px;
+      overflow-wrap: normal;
+      line-height: 1.4;
+    }
+    & .urgent-bar .urgent-kicker {
+      flex: none;
+      white-space: nowrap;
+    }
+    /* Cut visually only: the link's text (its accessible name) is the whole
+       title. The ellipsis follows the title's own direction (dir on the link). */
+    & .urgent-bar .urgent-text a {
+      flex: 1 1 auto;
+      min-width: 0;
+      padding-block: 2px;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    & .urgent-bar .urgent-meta {
+      display: none;
+    }
+    & .urgent-bar .urgent-close {
+      margin: 0;
+    }
+    & .urgent-bar .urgent-more {
+      border-top: 1px solid rgba(255, 255, 255, 0.28);
+      font-size: 14px;
+    }
+    & .urgent-bar .urgent-more a {
+      display: inline-flex;
+      align-items: center;
+      min-height: 36px;
+    }
+    /* Isolated left-to-right, so Arabic pages show "+2", not "2+". */
+    & .urgent-bar .urgent-more-n {
+      direction: ltr;
+      unicode-bidi: isolate;
+    }
+    & .urgent-bar .urgent-more-n::before {
+      content: "+" counter(urgent-more);
+    }
+  }
 
   /* People */
   & .person {
@@ -1160,6 +1311,152 @@
   & .legal a:hover {
     color: var(--paper);
   }
+  /* Footer sections (Footer.tsx): a <details> per column. On wide screens and
+     tablets they are always open and look exactly like the original column:
+     the heading (summary) as the label, 12px, then the links 12px apart. */
+  & .fsec > summary {
+    display: flex;
+    align-items: center;
+    list-style: none;
+  }
+  & .fsec > summary::-webkit-details-marker {
+    display: none;
+  }
+  & .fsec-body {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  & .fsec-chev {
+    display: none;
+  }
+  @media (min-width: 600px) {
+    & .fsec > summary {
+      margin-bottom: 12px;
+      cursor: default;
+      pointer-events: none;
+    }
+  }
+
+  /* Tablets: two columns side by side (contact | newsletter, then the two
+     link columns), a smaller logo, less padding. Sections stay open. */
+  @media (min-width: 600px) and (max-width: 899px) {
+    & footer .wrap {
+      padding-top: 56px;
+      padding-bottom: 28px;
+      gap: 40px;
+    }
+    & footer .fcols {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-areas:
+        "contact news"
+        "village muni";
+      gap: 36px 40px;
+    }
+    & footer .fcols > .fcol {
+      max-width: none !important;
+    }
+    & footer .fcol-contact {
+      grid-area: contact;
+    }
+    & footer .fcol-news {
+      grid-area: news;
+    }
+    & footer .fcol-village {
+      grid-area: village;
+    }
+    & footer .fcol-muni {
+      grid-area: muni;
+    }
+    & footer .fcol-contact img {
+      height: 64px !important;
+    }
+  }
+
+  /* Phones: logo, address, phone (tel:) and email always visible; each
+     column a collapsible section (closed, 48px heading row with a chevron,
+     hairlines between); the legal line small at the bottom. */
+  @media (max-width: 599px) {
+    & footer .wrap {
+      padding-top: 40px;
+      padding-bottom: 24px;
+      gap: 24px;
+    }
+    & footer .fcols {
+      flex-direction: column;
+      gap: 0;
+    }
+    & footer .fcols > .fcol {
+      flex: none !important;
+      max-width: none !important;
+      gap: 0;
+    }
+    & footer .fcol-contact {
+      gap: 8px !important;
+      margin-bottom: 24px;
+    }
+    & footer .fcol-contact img {
+      height: 44px !important;
+    }
+    & footer .fcontact {
+      margin: 0 !important;
+      font-size: 14px;
+      line-height: 1.75 !important;
+    }
+    & .fsec {
+      border-top: 1px solid #3a3d3a;
+    }
+    & footer .fcols > .fcol:last-child .fsec {
+      border-bottom: 1px solid #3a3d3a;
+    }
+    & .fsec > summary {
+      min-height: 48px;
+      justify-content: space-between;
+      gap: 12px;
+      cursor: pointer;
+    }
+    & .fsec-chev {
+      display: block;
+      flex: none;
+      color: #bdb6ab;
+      transition: transform 200ms var(--ease-soft);
+    }
+    /* Closed: points to the reading end (mirrored in Arabic); open: down. */
+    & .fsec[open] .fsec-chev {
+      transform: rotate(90deg);
+    }
+    &:dir(rtl) .fsec-chev {
+      transform: scaleX(-1);
+    }
+    &:dir(rtl) .fsec[open] .fsec-chev {
+      transform: scaleX(-1) rotate(90deg);
+    }
+    & .fsec-body {
+      gap: 0;
+      padding-bottom: 12px;
+    }
+    /* Links: 44px tap targets. */
+    & .fsec-body > a {
+      display: flex;
+      align-items: center;
+      min-height: 44px;
+    }
+    & .fcol-news .fsec-body {
+      gap: 4px;
+      font-size: 14px;
+    }
+    & footer .legal {
+      padding-top: 16px;
+      gap: 6px 16px;
+      font-size: 12px;
+    }
+  }
+  @media (max-width: 599px) and (prefers-reduced-motion: reduce) {
+    & .fsec-chev {
+      transition: none;
+    }
+  }
 
   & .toast {
     position: fixed;
@@ -1446,24 +1743,77 @@
   border-radius: 2px;
   background: var(--line);
 }
-/* Top corner opposite the reading start: left in Arabic, right in English. */
+/* The close button: the header's burger, drawn as an X above the backdrop.
+   MenuSheet places it exactly over the header's button (which is hidden while
+   the sheet is open); this corner is only the fallback. */
 .msheet-close {
-  position: absolute;
-  top: 8px;
-  inset-inline-end: 8px;
+  position: fixed;
+  top: 26px;
+  inset-inline-end: 20px;
+  z-index: 1;
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: 0;
-  border-radius: 50%;
   background: transparent;
-  color: var(--muted);
+  color: var(--paper);
+  cursor: pointer;
 }
-.msheet-close:hover {
-  background: var(--stone);
-  color: var(--ink);
+.msheet-close:focus-visible {
+  outline: 2px solid var(--paper);
+  outline-offset: 2px;
+}
+
+/* Burger lines (header menu button) and their X (the sheet's close button).
+   Opening: the top and bottom lines rotate into the X and the middle one
+   fades (250ms); closing reverses it. */
+.burger {
+  position: relative;
+  display: block;
+  width: 24px;
+  height: 16px;
+}
+.burger > span {
+  position: absolute;
+  inset-inline-start: 0;
+  width: 100%;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+  transition:
+    transform 250ms ease,
+    opacity 250ms ease;
+}
+.burger > span:nth-child(1) {
+  top: 0;
+}
+.burger > span:nth-child(2) {
+  top: 7px;
+}
+.burger > span:nth-child(3) {
+  top: 14px;
+}
+.msheet-close .burger > span:nth-child(1) {
+  transform: translateY(7px) rotate(45deg);
+}
+.msheet-close .burger > span:nth-child(2) {
+  opacity: 0;
+}
+.msheet-close .burger > span:nth-child(3) {
+  transform: translateY(-7px) rotate(-45deg);
+}
+/* It starts as the burger (the moment it appears) and goes back on closing. */
+@starting-style {
+  .msheet-close .burger > span:nth-child(n) {
+    transform: none;
+    opacity: 1;
+  }
+}
+.msheet[data-state="closing"] .msheet-close .burger > span:nth-child(n) {
+  transform: none;
+  opacity: 1;
 }
 :where(.msheet) ul {
   list-style: none;
@@ -1566,9 +1916,6 @@
     margin-inline: auto;
     padding-inline: 24px;
   }
-  .msheet-tiles {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
 }
 /* The sheet only exists below 901px; never show it on the wide layout. */
 @media (min-width: 901px) {
@@ -1587,6 +1934,11 @@
   .msheet[data-state="closing"] .msheet-panel {
     transform: none;
     opacity: 0;
+  }
+  /* The burger becomes an X at once. (:nth-child(n): a plain `.burger > span`
+     here was dropped by the CSS minifier as a duplicate of the base rule.) */
+  .burger > span:nth-child(n) {
+    transition: none;
   }
   @starting-style {
     .msheet-panel {

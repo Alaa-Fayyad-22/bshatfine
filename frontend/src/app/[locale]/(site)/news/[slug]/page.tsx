@@ -89,7 +89,7 @@ export default async function Page({ params }: PageProps<"/[locale]/news/[slug]"
 
   const crumbs = [{ label: tn("news"), href: "/news" }];
   const back = (
-    <Link className="tlink" href="/news" style={{ alignSelf: "flex-start" }}>
+    <Link className="tlink" href="/news" style={{ alignSelf: "flex-start" }} data-reveal-m>
       {t("back")}
     </Link>
   );
@@ -159,7 +159,8 @@ export default async function Page({ params }: PageProps<"/[locale]/news/[slug]"
               style={{ display: "flex", flexDirection: "column", gap: 22 }}
             >
               {paragraphs.map((p, i) => (
-                <p key={i} className="lead" style={{ whiteSpace: "pre-line" }}>
+                // data-reveal-m: eases in on phones and tablets only (see Reveal).
+                <p key={i} className="lead" style={{ whiteSpace: "pre-line" }} data-reveal-m>
                   {p.trim()}
                 </p>
               ))}

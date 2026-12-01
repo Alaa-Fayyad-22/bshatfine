@@ -1,16 +1,12 @@
 import { Suspense } from "react";
 import { getTranslations } from "next-intl/server";
 import { directionOf } from "@/components/LanguageNote";
-import { URGENT_DISMISSED_PREFIX } from "@/config/notices";
 import type { NoticeSummaryDto } from "@/lib/api";
 import { formatEventWhen } from "@/lib/event-time";
 import { UrgentBar, type UrgentItem } from "./UrgentBar";
 
-// Hides the notices closed earlier in this browser session BEFORE the first
-// paint (a CSS rule per closed id), so a closed notice never flashes on a full
-// page load. React then removes them from the DOM (UrgentBar). Only GUID-shaped
-// ids are used, so nothing from storage can inject CSS.
-const HIDE_CLOSED = `(function(){try{var p=${JSON.stringify(URGENT_DISMISSED_PREFIX)},c="";for(var i=0;i<sessionStorage.length;i++){var k=sessionStorage.key(i);if(k&&k.indexOf(p)===0){var id=k.slice(p.length);if(/^[0-9a-f-]{36}$/i.test(id))c+='[data-urgent-id="'+id+'"]{display:none!important}'}}if(c){var s=document.createElement("style");s.textContent=c;document.head.appendChild(s)}}catch(e){}})();`;
+// The notices closed earlier in this browser session are hidden before the
+// first paint by a script in the root layout's <head> (urgent-prepaint.ts).
 
 // The urgent banner at the top of every public page (see (site)/layout.tsx).
 // Renders NOTHING when there is no urgent notice or the API cannot be reached:
@@ -56,15 +52,13 @@ async function UrgentList({ locale, notices: pending }: Props) {
   const closeLabel = Object.fromEntries(items.map((n) => [n.id, t("closeLabel", { title: n.title })]));
 
   return (
-    <>
-      <script dangerouslySetInnerHTML={{ __html: HIDE_CLOSED }} />
-      <UrgentBar
-        items={items}
-        label={t("urgentLabel")}
-        kicker={t("urgentKicker")}
-        closeLabel={closeLabel}
-        closeText={t("close")}
-      />
-    </>
+    <UrgentBar
+      items={items}
+      label={t("urgentLabel")}
+      kicker={t("urgentKicker")}
+      closeLabel={closeLabel}
+      closeText={t("close")}
+      moreText={t("moreUrgent")}
+    />
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { createPortal } from "react-dom";
 import { useLocale, useTranslations } from "next-intl";
 import { isNavItemActive, navItems, type NavKey } from "@/config/navigation";
@@ -21,7 +21,22 @@ type Props = {
   onClose: () => void;
   // A menu link is navigating; it replaces the sheet's history entry.
   onNavigate: () => void;
+  // The header's menu button: the sheet's close button is drawn exactly over it.
+  anchorRef: RefObject<HTMLButtonElement | null>;
 };
+
+// The three lines of the menu button; they turn into an X (globals.css,
+// .burger): the header's button shows them as a burger, the sheet's close
+// button (drawn over it while open) as an X.
+export function BurgerLines() {
+  return (
+    <span className="burger" aria-hidden="true">
+      <span />
+      <span />
+      <span />
+    </span>
+  );
+}
 
 // The sections shown as tiles; any other header item becomes a row below them.
 const TILE_KEYS: readonly NavKey[] = ["discover", "municipality", "services", "news", "events", "notices"];
@@ -97,14 +112,35 @@ const under = (pathname: string, href: string) => pathname === href || pathname.
 
 const FOCUSABLE = "a[href], button:not([disabled])";
 
-export function MenuSheet({ phase, onClose, onNavigate }: Props) {
+export function MenuSheet({ phase, onClose, onNavigate, anchorRef }: Props) {
   const t = useTranslations("MobileMenu");
   const tn = useTranslations("Nav");
   const locale = useLocale() as Locale;
   const pathname = usePathname();
+  const sheetRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const handleRef = useRef<HTMLDivElement>(null);
   const firstRef = useRef<HTMLAnchorElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+
+  // The close button sits exactly where the header's menu button is (that one
+  // is hidden meanwhile), so the burger seems to turn into an X above the
+  // backdrop. Placed before the first paint, and again on resize. Without the
+  // header button (never expected) the CSS default corner applies.
+  useLayoutEffect(() => {
+    const place = () => {
+      const anchor = anchorRef.current?.getBoundingClientRect();
+      const close = closeRef.current;
+      if (!close || !anchor || anchor.width === 0) return;
+      // Physical shorthand: overrides the CSS corner in both directions.
+      close.style.inset = `${anchor.top}px auto auto ${anchor.left}px`;
+      close.style.width = `${anchor.width}px`;
+      close.style.height = `${anchor.height}px`;
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [anchorRef]);
 
   const rows = [
     ...navItems.filter((i) => !TILE_KEYS.includes(i.key)).map((i) => ({ href: i.href, label: tn(i.key) })),
@@ -136,7 +172,7 @@ export function MenuSheet({ phase, onClose, onNavigate }: Props) {
         return;
       }
       if (e.key !== "Tab") return;
-      const panel = panelRef.current;
+      const panel = sheetRef.current;
       const focusable = Array.from(panel?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? []);
       if (!panel || focusable.length === 0) return;
       const first = focusable[0];
@@ -237,9 +273,21 @@ export function MenuSheet({ phase, onClose, onNavigate }: Props) {
   }, [onClose]);
 
   return createPortal(
-    <div className="msheet" data-state={phase} dir={getDirection(locale)} lang={locale}>
+    // The dialog is the whole sheet: the panel and, above the backdrop where
+    // the header's menu button is, the close button (the burger as an X).
+    <div
+      ref={sheetRef}
+      className="msheet"
+      data-state={phase}
+      dir={getDirection(locale)}
+      lang={locale}
+      id="menu-sheet"
+      role="dialog"
+      aria-modal="true"
+      aria-label={t("label")}
+    >
       <div className="msheet-backdrop" aria-hidden="true" onClick={onClose} />
-      <div ref={panelRef} className="msheet-panel" id="menu-sheet" role="dialog" aria-modal="true" aria-label={t("label")}>
+      <div ref={panelRef} className="msheet-panel">
         <div ref={handleRef} className="msheet-handle" aria-hidden="true">
           <span />
         </div>
@@ -308,15 +356,21 @@ export function MenuSheet({ phase, onClose, onNavigate }: Props) {
             </Link>
           ))}
         </div>
-
-        {/* Shown in the top corner (CSS) but last in the Tab order: focus
-            starts on the first tile, and Tab reaches Close after the menu. */}
-        <button type="button" className="msheet-close" aria-label={t("close")} onClick={onClose}>
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
-            <path d="M6 6l12 12M18 6L6 18" />
-          </svg>
-        </button>
       </div>
+
+      {/* Last in the Tab order: focus starts on the first tile, and Tab
+          reaches Close after the menu. */}
+      <button
+        ref={closeRef}
+        type="button"
+        className="msheet-close"
+        aria-label={t("close")}
+        aria-expanded={phase === "open"}
+        aria-controls="menu-sheet"
+        onClick={onClose}
+      >
+        <BurgerLines />
+      </button>
     </div>,
     document.body,
   );
