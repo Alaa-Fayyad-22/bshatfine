@@ -497,3 +497,6 @@ tests/seed/seed-manifest-local.json
 tests/seed/import-manifest.json
 tests/seed/import-news.sql
 tests/seed/posts.csv
+tests/seed/photos/
+backups/
+tests/seed/photo-check.html
