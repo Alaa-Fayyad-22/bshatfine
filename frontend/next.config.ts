@@ -92,7 +92,7 @@ const nextConfig: NextConfig = {
     // Next 16 only serves qualities listed here: 60 for the decorative photos
     // (PHOTO_QUALITY in src/components/site/Photo.tsx), 75 (the default) for
     // everything else, such as the logo.
-    qualities: [60, 75, 100],
+    qualities: [100],
     // The widths a photo can be served at. Next's defaults plus 480 and 560
     // (cards and wall tiles of 220-280 CSS px on 2x screens) and 1536 (a full
     // width photo on a 768 px tablet at 2x), so no screen downloads much more
