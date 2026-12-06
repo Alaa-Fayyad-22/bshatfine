@@ -23,9 +23,9 @@ public class CoverImageService(IFileStorage storage, IImageOptimizer imageOptimi
             ?? throw new DomainException("Only JPEG, PNG or WebP images are allowed.");
 
         buffer.Position = 0;
-        await using var optimized = await imageOptimizer.OptimizeAsync(buffer, ct)
+        var optimized = await imageOptimizer.OptimizeAsync(buffer, ct)
             ?? throw new DomainException("The image could not be read. Please upload a valid JPEG, PNG or WebP image.");
 
-        return await storage.SaveAsync(optimized, folder, ".webp", ct);
+        return await storage.SaveImageAsync(optimized.Full, optimized.Small, folder, ct);
     }
 }

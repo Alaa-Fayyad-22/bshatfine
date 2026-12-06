@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { SiteImage } from "@/components/SiteImage";
+import { SiteImage, smallImage } from "@/components/SiteImage";
 import { useLocale, useTranslations } from "next-intl";
 import {
   activateCouncilMember,
@@ -158,7 +158,7 @@ export function CouncilPanel() {
                 <div className="flex gap-4">
                   <div className="relative size-16 shrink-0 overflow-hidden rounded-card bg-stone">
                     {photo ? (
-                      <SiteImage src={photo} alt="" fill sizes="4rem" className="object-cover" />
+                      <SiteImage src={smallImage(photo)} alt="" fill sizes="4rem" className="object-cover" />
                     ) : (
                       <span aria-hidden className="absolute inset-0 grid place-items-center text-lg font-semibold text-pine/60">
                         {initials(m.nameAr)}

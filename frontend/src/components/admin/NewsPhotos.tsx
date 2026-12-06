@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { SiteImage } from "@/components/SiteImage";
+import { SiteImage, smallImage } from "@/components/SiteImage";
 import {
   addNewsPhoto,
   AdminApiError,
@@ -300,7 +300,7 @@ export function NewsPhotos({
       {legacyCover && (
         <div className="mt-4 flex max-w-xl items-start gap-4">
           <div className="relative aspect-[4/3] w-40 shrink-0 overflow-hidden rounded-card bg-stone">
-            <SiteImage src={legacyCover} alt={t("coverPreviewAlt")} fill sizes="10rem" className="object-cover" />
+            <SiteImage src={smallImage(legacyCover)} alt={t("coverPreviewAlt")} fill sizes="10rem" className="object-cover" />
           </div>
           <p className="text-sm text-ink/80">{t("photosLegacyCover")}</p>
         </div>
@@ -323,7 +323,7 @@ export function NewsPhotos({
                 <div className="relative aspect-[4/3] overflow-hidden rounded-control bg-stone">
                   {src && (
                     <SiteImage
-                      src={src}
+                      src={smallImage(src)}
                       alt={label}
                       fill
                       sizes="(min-width: 1024px) 12rem, (min-width: 640px) 30vw, 45vw"

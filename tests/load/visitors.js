@@ -15,7 +15,7 @@ import { check, group, sleep } from 'k6';
 
 const BASE = __ENV.BASE || 'http://localhost:5246';
 const SECRET = __ENV.PROXY_SECRET || '';
-const MAX = parseInt(__ENV.MAX_VUS || '250', 10);
+const MAX = parseInt(__ENV.MAX_VUS || '500', 10);
 
 export const options = {
   scenarios: {

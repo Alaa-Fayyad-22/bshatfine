@@ -1,6 +1,6 @@
 import { useLocale, useTranslations } from "next-intl";
 import { directionOf, LanguageNote } from "@/components/LanguageNote";
-import { SiteImage } from "@/components/SiteImage";
+import { SiteImage, smallImage } from "@/components/SiteImage";
 import { CATEGORY_CLASS, isEventCategory } from "@/config/events";
 import { Link } from "@/i18n/navigation";
 import type { EventSummaryDto } from "@/lib/api";
@@ -30,7 +30,7 @@ export function EventCard({ event }: { event: EventSummaryDto }) {
     <article data-reveal style={{ minWidth: 0 }}>
       <Link className="pcard" href={`/events/${event.id}`}>
         <SiteImage
-          src={cover ?? EVENT_DEFAULT_COVER}
+          src={smallImage(cover) ?? EVENT_DEFAULT_COVER}
           alt={cover ? event.title : t("defaultCoverAlt")}
           width={840}
           height={560}

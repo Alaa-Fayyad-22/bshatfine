@@ -684,6 +684,9 @@ namespace Bshatfine.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<byte[]>("SmallData")
+                        .HasColumnType("bytea");
+
                     b.HasKey("Id");
 
                     b.ToTable("StoredFiles");

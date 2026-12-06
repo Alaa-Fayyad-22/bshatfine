@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { SiteImage } from "@/components/SiteImage";
+import { SiteImage, smallImage } from "@/components/SiteImage";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { hasLocale } from "next-intl";
@@ -297,7 +297,7 @@ async function Members({ locale }: { locale: string }) {
             {photo ? (
               // 4:5 portrait, cropped by the design's CSS whatever the upload's shape.
               <SiteImage
-                src={photo}
+                src={smallImage(photo)}
                 alt={m.name}
                 width={424}
                 height={530}

@@ -5,36 +5,49 @@ namespace Bshatfine.Infrastructure.Images;
 
 public class SkiaImageOptimizer : IImageOptimizer
 {
-    private const int MaxSide = 1600;
     private const long MaxPixels = 40_000_000; // ~40 megapixels; refuses "image bombs"
-    private const int WebpQuality = 80;
+    private const int FullQuality = 100;       // original size and quality
+    private const int SmallMaxSide = 960;      // cards are never shown bigger than this
+    private const int SmallQuality = 85;
 
-    public Task<Stream?> OptimizeAsync(Stream input, CancellationToken ct)
+    public Task<OptimizedImage?> OptimizeAsync(Stream input, CancellationToken ct)
     {
         using var codec = SKCodec.Create(input);
         if (codec is null)
-            return Task.FromResult<Stream?>(null); // not a decodable image
+            return Task.FromResult<OptimizedImage?>(null); // not a decodable image
 
         // Check the size BEFORE decoding: a small file can claim huge dimensions
         if ((long)codec.Info.Width * codec.Info.Height > MaxPixels)
-            return Task.FromResult<Stream?>(null);
+            return Task.FromResult<OptimizedImage?>(null);
 
         using var decoded = SKBitmap.Decode(codec);
         if (decoded is null)
-            return Task.FromResult<Stream?>(null);
+            return Task.FromResult<OptimizedImage?>(null);
 
         using var oriented = ApplyOrientation(decoded, codec.EncodedOrigin);
-        var (width, height) = FitInside(oriented.Width, oriented.Height, MaxSide);
 
+        // Full version: original width and height, only the rotation fixed
+        var full = Encode(oriented, FullQuality);
+
+        // Small version for cards
+        var (width, height) = FitInside(oriented.Width, oriented.Height, SmallMaxSide);
         using var resized = oriented.Resize(
             new SKImageInfo(width, height),
             new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
+        var small = resized is null ? null : Encode(resized, SmallQuality);
 
-        // Re-encoding drops all metadata (EXIF, GPS location, camera details)
-        using var image = SKImage.FromBitmap(resized);
-        using var data = image.Encode(SKEncodedImageFormat.Webp, WebpQuality);
+        if (full is null || small is null)
+            return Task.FromResult<OptimizedImage?>(null);
 
-        return Task.FromResult<Stream?>(new MemoryStream(data.ToArray()));
+        return Task.FromResult<OptimizedImage?>(new OptimizedImage(full, small));
+    }
+
+    // Re-encoding drops all metadata (EXIF, GPS location, camera details)
+    private static byte[]? Encode(SKBitmap bitmap, int quality)
+    {
+        using var image = SKImage.FromBitmap(bitmap);
+        using var data = image.Encode(SKEncodedImageFormat.Webp, quality);
+        return data?.ToArray();
     }
 
     // Phone photos are often stored sideways with a "rotate me" note (EXIF orientation)

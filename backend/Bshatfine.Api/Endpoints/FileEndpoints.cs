@@ -6,9 +6,10 @@ public static class FileEndpoints
 {
     public static void MapFileEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/files/{id:guid}", async (Guid id, IFileStorage storage, HttpContext http, CancellationToken ct) =>
+        app.MapGet("/api/files/{id:guid}", async (Guid id, IFileStorage storage, HttpContext http, CancellationToken ct, string? size) =>
         {
-            var file = await storage.ReadAsync(id.ToString(), ct);
+            var small = string.Equals(size, "small", StringComparison.OrdinalIgnoreCase);
+            var file = await storage.ReadAsync(id.ToString(), small, ct);
             if (file is null)
                 return Results.NotFound();
 

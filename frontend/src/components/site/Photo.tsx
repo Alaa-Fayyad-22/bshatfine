@@ -22,7 +22,7 @@ export const photoSrc = (name: PhotoName): string => PHOTOS[name].src;
 // JPEG/AVIF quality of the decorative photos in public/images (listed in
 // next.config's images.qualities). Lower than the default 75: they are large,
 // shown behind text or cropped, and the difference is not visible.
-export const PHOTO_QUALITY = 60;
+export const PHOTO_QUALITY = 100;
 
 // The quality to ask for a picture: PHOTO_QUALITY for the site's own photos
 // (/images/*.jpg), the default for anything else (the logo, API files, which

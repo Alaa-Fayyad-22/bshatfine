@@ -1,4 +1,4 @@
-import { SiteImage } from "@/components/SiteImage";
+import { SiteImage, smallImage } from "@/components/SiteImage";
 import { coverUrl } from "@/lib/cover";
 
 // The picture shown for an article or page that has no cover of its own.
@@ -21,7 +21,8 @@ export function NewsCover({
   const src = coverUrl(coverImageUrl);
   return (
     <SiteImage
-      src={src ?? DEFAULT_COVER}
+      // A preview in the form: the light version is plenty.
+      src={smallImage(src) ?? DEFAULT_COVER}
       alt={src ? title : ""}
       fill
       sizes={sizes}

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { SiteImage } from "@/components/SiteImage";
+import { SiteImage, smallImage } from "@/components/SiteImage";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { hasLocale } from "next-intl";
@@ -162,7 +162,7 @@ async function Story({ locale }: { locale: string }) {
             {cover && (
               // Decorative: the title right next to it says what it shows.
               <SiteImage
-                src={cover}
+                src={smallImage(cover)}
                 alt=""
                 width={240}
                 height={180}
@@ -248,7 +248,7 @@ async function Places({ locale }: { locale: string }) {
             >
               {cover ? (
                 <SiteImage
-                  src={cover}
+                  src={smallImage(cover)}
                   alt={e.title}
                   width={840}
                   height={1260}

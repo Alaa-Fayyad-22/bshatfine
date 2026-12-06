@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { SiteImage } from "@/components/SiteImage";
+import { SiteImage, smallImage } from "@/components/SiteImage";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { hasLocale } from "next-intl";
@@ -121,7 +121,7 @@ async function NewsList({
               <Link className="pcard" href={`/news/${item.slug}`}>
                 {/* The article's cover (title as alt text) or the default photo. */}
                 <SiteImage
-                  src={cover ?? DEFAULT_COVER}
+                  src={smallImage(cover) ?? DEFAULT_COVER}
                   alt={cover ? item.title : t("defaultCoverAlt")}
                   width={840}
                   height={560}
