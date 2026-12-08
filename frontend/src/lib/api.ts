@@ -1,4 +1,4 @@
-import { cacheLife } from "next/cache";
+import { cacheLife, cacheTag } from "next/cache";
 import { ENTRY_ID, type EntryKind } from "@/config/entries";
 import { EVENT_ID } from "@/config/events";
 import { NOTICE_ID } from "@/config/notices";
@@ -385,6 +385,72 @@ export async function noticeExists(locale: string, id: string): Promise<boolean 
     if (res.status === 404) return false;
     return res.ok ? true : null;
   } catch {
+    return null;
+  }
+}
+
+// ---------- Discover page: header texts and springs ----------
+// Both sit at the TOP of the Discover page (the hero, then the springs), so,
+// like the urgent banner (getUrgentNotices), they are part of the prerendered
+// page: streamed in after the first paint they would push everything below
+// them down.
+//
+// Tagged DISCOVER_CACHE_TAG: every successful change in the admin expires them
+// at once (refreshDiscoverPage in ./discover-revalidate, called from
+// ./admin-api), so the next visit reads the API again. `revalidate: 60` stays
+// as a fallback in case that call ever fails.
+// Never throw: when the API cannot be reached the page shows its default title
+// and no springs, and that answer is kept for 30 seconds only.
+export const DISCOVER_CACHE_TAG = "discover";
+
+// null = not set (the page shows its default text). In the requested language
+// only: an empty English title is null, never the Arabic one.
+export type DiscoverPageDto = { title: string | null; intro: string | null };
+
+export type SpringPhotoDto = { id: string; url: string };
+
+// Published only, in display order. On the English page `name` and
+// `description` are the Arabic ones when no English text was entered.
+export type SpringDto = {
+  id: string;
+  name: string;
+  description: string;
+  // `url` is a same-origin path: pass it through coverUrl().
+  photos: SpringPhotoDto[];
+};
+
+export async function getDiscoverPage(locale: string): Promise<DiscoverPageDto | null> {
+  "use cache";
+  cacheTag(DISCOVER_CACHE_TAG);
+  try {
+    const res = await fetch(`${API_URL}/api/discover-page?lang=${locale}`, {
+      headers: upstreamHeaders(),
+      signal: AbortSignal.timeout(3000),
+    });
+    if (!res.ok) throw new Error(`Failed to load the Discover page texts: ${res.status}`);
+    const page = (await res.json()) as DiscoverPageDto;
+    cacheLife({ stale: 30, revalidate: 60, expire: 3600 });
+    return page;
+  } catch {
+    cacheLife({ stale: 30, revalidate: 30, expire: 3600 });
+    return null;
+  }
+}
+
+export async function getSprings(locale: string): Promise<SpringDto[] | null> {
+  "use cache";
+  cacheTag(DISCOVER_CACHE_TAG);
+  try {
+    const res = await fetch(`${API_URL}/api/springs?lang=${locale}`, {
+      headers: upstreamHeaders(),
+      signal: AbortSignal.timeout(3000),
+    });
+    if (!res.ok) throw new Error(`Failed to load springs: ${res.status}`);
+    const springs: unknown = await res.json();
+    cacheLife({ stale: 30, revalidate: 60, expire: 3600 });
+    return Array.isArray(springs) ? (springs as SpringDto[]) : [];
+  } catch {
+    cacheLife({ stale: 30, revalidate: 30, expire: 3600 });
     return null;
   }
 }

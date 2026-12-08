@@ -74,6 +74,41 @@ namespace Bshatfine.Infrastructure.Migrations
                     b.ToTable("CouncilMembers", (string)null);
                 });
 
+            modelBuilder.Entity("Bshatfine.Domain.Entities.DiscoverPage", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("IntroAr")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("IntroEn")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("TitleAr")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("TitleEn")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("DiscoverPage", (string)null);
+                });
+
             modelBuilder.Entity("Bshatfine.Domain.Entities.News", b =>
                 {
                     b.Property<Guid>("Id")
@@ -231,6 +266,80 @@ namespace Bshatfine.Infrastructure.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("SiteSettings", (string)null);
+                });
+
+            modelBuilder.Entity("Bshatfine.Domain.Entities.Spring", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DescriptionAr")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("DescriptionEn")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsPublished")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("NameEn")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsPublished", "DisplayOrder");
+
+                    b.ToTable("Springs", (string)null);
+                });
+
+            modelBuilder.Entity("Bshatfine.Domain.Entities.SpringPhoto", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("SpringId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SpringId", "Position");
+
+                    b.ToTable("SpringPhotos", (string)null);
                 });
 
             modelBuilder.Entity("Bshatfine.Domain.Entries.Entry", b =>
@@ -859,6 +968,15 @@ namespace Bshatfine.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("Bshatfine.Domain.Entities.SpringPhoto", b =>
+                {
+                    b.HasOne("Bshatfine.Domain.Entities.Spring", null)
+                        .WithMany("Photos")
+                        .HasForeignKey("SpringId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Bshatfine.Domain.Entries.EntryTranslation", b =>
                 {
                     b.HasOne("Bshatfine.Domain.Entries.Entry", null)
@@ -942,6 +1060,11 @@ namespace Bshatfine.Infrastructure.Migrations
                     b.Navigation("Photos");
 
                     b.Navigation("Translations");
+                });
+
+            modelBuilder.Entity("Bshatfine.Domain.Entities.Spring", b =>
+                {
+                    b.Navigation("Photos");
                 });
 
             modelBuilder.Entity("Bshatfine.Domain.Entries.Entry", b =>

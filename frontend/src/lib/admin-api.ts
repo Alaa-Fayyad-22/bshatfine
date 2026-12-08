@@ -6,6 +6,7 @@ import type { EntryKind, EntryLanguage } from "@/config/entries";
 import type { EventLanguage } from "@/config/events";
 import type { NoticeLanguage } from "@/config/notices";
 import { reportAuthFailure } from "./auth-api";
+import { refreshDiscoverPage } from "./discover-revalidate";
 import { readRetryAfter } from "./rate-limit";
 
 export const NEWS_STATUSES = ["Draft", "Published", "Archived"] as const;
@@ -108,9 +109,30 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new AdminApiError(res.status, detail, res.status === 429 ? readRetryAfter(res) : null);
   }
 
+  // A successful change to the Discover page (header or springs): ask the
+  // server to expire its cached copy, so visitors see it at once.
+  const method = (init?.method ?? "GET").toUpperCase();
+  if (method !== "GET" && DISCOVER_PATH.test(path)) refreshPublicDiscover();
+
   // 204 (delete) has no body.
   if (res.status === 204) return undefined as T;
   return res.json();
+}
+
+// Header saves and every spring change (create, update, publish, unpublish,
+// move, delete, photo add / remove / move).
+const DISCOVER_PATH = /^\/(discover-page|springs)(\/|\?|$)/;
+
+// Fire and forget: the change itself has already succeeded. If this fails,
+// nothing is shown to the person (the public page still catches up within
+// about a minute on its own); it is only logged.
+function refreshPublicDiscover() {
+  refreshDiscoverPage().then(
+    (result) => {
+      if (result !== "refreshed") console.warn(`Discover page cache not refreshed: ${result}`);
+    },
+    (e) => console.warn("Discover page cache not refreshed:", e),
+  );
 }
 
 // ---------- News ----------
@@ -559,6 +581,113 @@ export const removeCouncilPhoto = (id: string): Promise<AdminCouncilMemberDto> =
 export async function deleteCouncilMember(id: string): Promise<void> {
   await request<void>(`/council/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
+
+// ---------- Discover page header (Admin only) ----------
+// Empty = not set: the public page then shows its default text. No language
+// falls back to the other (an empty English title shows the default title).
+export type AdminDiscoverPageDto = {
+  titleAr: string | null;
+  titleEn: string | null;
+  introAr: string | null;
+  introEn: string | null;
+  updatedAt: string | null;
+  // null until the very first save.
+  version: number | null;
+};
+
+export type DiscoverPageInput = Pick<AdminDiscoverPageDto, "titleAr" | "titleEn" | "introAr" | "introEn">;
+
+export const DISCOVER_TITLE_MAX = 100;
+export const DISCOVER_INTRO_MAX = 1000;
+
+export const getAdminDiscoverPage = (): Promise<AdminDiscoverPageDto> => request("/discover-page");
+
+export const updateDiscoverPage = (
+  values: DiscoverPageInput,
+  version: number | null,
+): Promise<AdminDiscoverPageDto> =>
+  request("/discover-page", { method: "PUT", body: JSON.stringify({ ...values, version }) });
+
+// ---------- Springs of the Discover page (Admins and Editors) ----------
+// Every change answers with the whole spring, whose `version` has changed.
+export type SpringPhotoDto = { id: string; url: string };
+
+export type AdminSpringDto = {
+  id: string;
+  nameAr: string;
+  nameEn: string | null;
+  descriptionAr: string;
+  descriptionEn: string | null;
+  displayOrder: number;
+  isPublished: boolean;
+  createdAt: string;
+  updatedAt: string | null;
+  version: number;
+  // In display order. At most SPRING_PHOTOS_MAX.
+  photos: SpringPhotoDto[];
+};
+
+export type SpringInput = {
+  nameAr: string;
+  nameEn: string;
+  descriptionAr: string;
+  descriptionEn: string;
+};
+
+export const SPRING_NAME_MAX = 150;
+export const SPRING_DESCRIPTION_MAX = 2000;
+export const SPRING_PHOTOS_MAX = 10;
+
+// In display order (published or not).
+export const listSprings = (): Promise<AdminSpringDto[]> => request("/springs");
+
+// null when the spring no longer exists.
+export async function getSpring(id: string): Promise<AdminSpringDto | null> {
+  try {
+    return await request<AdminSpringDto>(`/springs/${encodeURIComponent(id)}`);
+  } catch (e) {
+    if (e instanceof AdminApiError && e.status === 404) return null;
+    throw e;
+  }
+}
+
+// Starts unpublished, at the end of the list.
+export const createSpring = (input: SpringInput): Promise<AdminSpringDto> =>
+  request("/springs", { method: "POST", body: JSON.stringify(input) });
+
+export const updateSpring = (id: string, input: SpringInput, version: number): Promise<AdminSpringDto> =>
+  request(`/springs/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify({ ...input, version }) });
+
+export const publishSpring = (id: string): Promise<AdminSpringDto> =>
+  request(`/springs/${encodeURIComponent(id)}/publish`, { method: "POST" });
+export const unpublishSpring = (id: string): Promise<AdminSpringDto> =>
+  request(`/springs/${encodeURIComponent(id)}/unpublish`, { method: "POST" });
+
+// Swaps places with the spring above ("up") or below ("down"). Answers with the
+// moved spring only: reload the list to see the new order.
+export const moveSpring = (id: string, direction: "up" | "down"): Promise<AdminSpringDto> =>
+  request(`/springs/${encodeURIComponent(id)}/move?direction=${direction}`, { method: "POST" });
+
+// Its photos go with it. 204 has no body.
+export async function deleteSpring(id: string): Promise<void> {
+  await request<void>(`/springs/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+// Adds ONE photo at the end: multipart/form-data, field "file".
+export function addSpringPhoto(id: string, file: File): Promise<AdminSpringDto> {
+  const body = new FormData();
+  body.append("file", file);
+  return request(`/springs/${encodeURIComponent(id)}/photos`, { method: "POST", body });
+}
+
+export const removeSpringPhoto = (id: string, photoId: string): Promise<AdminSpringDto> =>
+  request(`/springs/${encodeURIComponent(id)}/photos/${encodeURIComponent(photoId)}`, { method: "DELETE" });
+
+export const moveSpringPhoto = (id: string, photoId: string, direction: "up" | "down"): Promise<AdminSpringDto> =>
+  request(
+    `/springs/${encodeURIComponent(id)}/photos/${encodeURIComponent(photoId)}/move?direction=${direction}`,
+    { method: "POST" },
+  );
 
 // ---------- Staff users (Admin only) ----------
 export const STAFF_ROLES = ["Admin", "Editor"] as const;

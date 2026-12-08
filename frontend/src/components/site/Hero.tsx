@@ -20,6 +20,7 @@ export function Hero({
   action,
   titleLang,
   titleDir,
+  className,
 }: {
   image: string;
   alt: string;
@@ -32,11 +33,13 @@ export function Hero({
   action?: ReactNode;
   titleLang?: string;
   titleDir?: "rtl" | "ltr" | "auto";
+  // Extra classes on the band (e.g. "has-intro": grows with a long text).
+  className?: string;
 }) {
   const t = useTranslations("Nav");
 
   return (
-    <section className={inner ? "hero inner" : "hero"}>
+    <section className={[inner ? "hero inner" : "hero", className].filter(Boolean).join(" ")}>
       <HeroImage src={image} alt={alt} />
       <div className="shade" />
       <div className="htext">

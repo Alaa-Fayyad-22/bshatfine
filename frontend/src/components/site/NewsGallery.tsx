@@ -30,13 +30,26 @@ function Chevron() {
 // one loads eagerly, the neighbours load eagerly too but stay hidden, so the
 // next click is instant; the others are not loaded until they become a
 // neighbour. None is high priority: that is the hero photo above (the LCP).
+//
+// Also used for the springs of the Discover page (several on one page): there
+// `label` names the spring, `sizes` fits its column, and `loading` keeps every
+// photo but the page's first one lazy.
 export function NewsGallery({
   photos,
   title,
+  label,
+  sizes = "(min-width: 860px) 760px, 100vw",
+  loading = "eager",
 }: {
   // Same-origin /api/files/... paths, in display order (already checked).
   photos: string[];
   title: string;
+  // The carousel's accessible name (default: "Article photos").
+  label?: string;
+  sizes?: string;
+  // "eager": every mounted photo (the news article). "first-eager": only the
+  // first photo, the others lazy. "lazy": all lazy.
+  loading?: "eager" | "first-eager" | "lazy";
 }) {
   const t = useTranslations("News.gallery");
   const locale = useLocale();
@@ -83,7 +96,7 @@ export function NewsGallery({
     <div
       role="region"
       aria-roledescription="carousel"
-      aria-label={t("label")}
+      aria-label={label ?? t("label")}
       aria-describedby={many ? `${uid}-hint` : undefined}
       tabIndex={many ? 0 : undefined}
       dir={dir}
@@ -114,10 +127,10 @@ export function NewsGallery({
                 src={src}
                 alt={many ? t("alt", { n, total: of, title }) : title}
                 fill
-                sizes="(min-width: 860px) 760px, 100vw"
-                // Eager, but not high priority: the hero photo above it is the
-                // page's one high-priority image (its LCP).
-                loading="eager"
+                sizes={sizes}
+                // Never high priority: the hero photo above it is the page's
+                // one high-priority image (its LCP).
+                loading={loading === "eager" || (loading === "first-eager" && i === 0) ? "eager" : "lazy"}
               />
             </div>
           );

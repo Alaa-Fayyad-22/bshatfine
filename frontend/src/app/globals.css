@@ -1702,6 +1702,106 @@
   color: var(--muted);
 }
 
+/* Discover page hero with an intro written in the admin (Hero className
+   "has-intro"): the band grows with the text instead of cutting it off, the
+   text keeps its line breaks, and a deeper shade keeps it readable. */
+.site .hero.inner.has-intro {
+  height: auto;
+  min-height: 540px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+}
+.site .hero.has-intro .shade {
+  background: linear-gradient(
+    180deg,
+    rgba(20, 22, 21, 0.55) 0%,
+    rgba(20, 22, 21, 0.2) 28%,
+    rgba(20, 22, 21, 0.45) 55%,
+    rgba(20, 22, 21, 0.82) 100%
+  );
+}
+.site .hero.has-intro .htext {
+  position: relative;
+  padding-top: 170px; /* room for the site header lying on the band */
+}
+.site .hero.has-intro p {
+  max-width: 680px;
+  white-space: pre-line;
+  overflow-wrap: break-word;
+  text-shadow: 0 1px 10px rgb(20 22 21 / 0.6);
+}
+@media (max-width: 700px) {
+  .site .hero.inner.has-intro {
+    min-height: 440px;
+  }
+  .site .hero.has-intro .htext {
+    padding-top: 130px;
+  }
+  .site .hero.has-intro p {
+    font-size: 16px;
+  }
+}
+
+/* Discover page springs: one row per spring, text and photo slider side by
+   side, swapping sides every other row. Grid columns follow the reading
+   direction, so "text first" is on the right in Arabic and on the left in
+   English. Phones and tablets: one column, photos on top, no swapping. */
+.site .spring-rows {
+  display: grid;
+  gap: 80px;
+}
+.site .spring-row {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 56px;
+  align-items: center;
+}
+.site .spring-row.flip {
+  grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+}
+.site .spring-row.flip .spring-photos {
+  order: -1;
+}
+.site .spring-row.no-photos {
+  grid-template-columns: minmax(0, 1fr);
+}
+.site .spring-text {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+.site .spring-name {
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: 42px;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.site .spring-description {
+  margin: 0;
+  white-space: pre-line;
+  overflow-wrap: break-word;
+}
+@media (max-width: 900px) {
+  .site .spring-rows {
+    gap: 56px;
+  }
+  .site .spring-row,
+  .site .spring-row.flip {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
+  .site .spring-row .spring-photos {
+    order: -1;
+  }
+  .site .spring-name {
+    font-size: 32px;
+  }
+}
+
 /* Phone/tablet menu: a bottom sheet (components/layout/MenuSheet), opened by
    the header's Menu button below 901px. It is rendered into <body>, outside
    .site, so everything it needs is set here. Above the header (20), the urgent

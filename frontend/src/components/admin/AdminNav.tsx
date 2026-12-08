@@ -12,6 +12,8 @@ const sections = [
   { key: "content", href: "/admin/content", adminOnly: false },
   { key: "events", href: "/admin/events", adminOnly: false },
   { key: "notices", href: "/admin/notices", adminOnly: false },
+  // Springs: everyone. The header form inside is shown to Admins only.
+  { key: "discover", href: "/admin/discover", adminOnly: false },
   { key: "contact", href: "/admin/contact", adminOnly: true },
   { key: "council", href: "/admin/council", adminOnly: true },
   { key: "users", href: "/admin/users", adminOnly: true },

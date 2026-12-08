@@ -20,6 +20,8 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
     public DbSet<SiteSettings> SiteSettings => Set<SiteSettings>();
+    public DbSet<DiscoverPage> DiscoverPage => Set<DiscoverPage>();
+    public DbSet<Spring> Springs => Set<Spring>();
     public DbSet<CouncilMember> CouncilMembers => Set<CouncilMember>();
     public DbSet<Entry> Entries => Set<Entry>();
     public DbSet<Event> Events => Set<Event>();

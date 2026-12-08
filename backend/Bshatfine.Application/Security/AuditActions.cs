@@ -80,4 +80,18 @@ public static class AuditActions
     public const string NoticePublished = "notice.published";
     public const string NoticeUnpublished = "notice.unpublished";
     public const string NoticeDeleted = "notice.deleted";
+
+    // Discover
+    public const string DiscoverPageUpdated = "discover.page.updated";
+
+    public const string SpringCreated = "spring.created";
+    public const string SpringUpdated = "spring.updated";
+    public const string SpringDeleted = "spring.deleted";
+    public const string SpringPublished = "spring.published";
+    public const string SpringUnpublished = "spring.unpublished";
+    public const string SpringMoved = "spring.moved";
+    public const string SpringPhotoAdded = "spring.photo.added";
+    public const string SpringPhotoRemoved = "spring.photo.removed";
+    public const string SpringPhotoMoved = "spring.photo.moved";
+
 }

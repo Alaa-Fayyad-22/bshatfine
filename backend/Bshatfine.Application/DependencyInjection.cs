@@ -15,6 +15,8 @@ public static class DependencyInjection
         services.AddScoped<EntryService>();
         services.AddScoped<EventService>();
         services.AddScoped<NoticeService>();
+        services.AddScoped<DiscoverPageService>();
+        services.AddScoped<SpringService>();
         return services;
     }
 }

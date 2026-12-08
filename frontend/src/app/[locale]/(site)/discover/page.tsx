@@ -8,11 +8,19 @@ import { directionOf, LanguageNote } from "@/components/LanguageNote";
 import { Preparing } from "@/components/Preparing";
 import { Filters } from "@/components/site/Filters";
 import { Hero } from "@/components/site/Hero";
+import { NewsGallery } from "@/components/site/NewsGallery";
 import { CARD_SIZES, Photo, photoSrc } from "@/components/site/Photo";
 import { ENTRY_RULES, knownCategory, PLACE_PHOTO } from "@/config/entries";
 import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
-import { coverUrl, getEntries, type EntrySummaryDto } from "@/lib/api";
+import {
+  coverUrl,
+  getDiscoverPage,
+  getEntries,
+  getSprings,
+  type EntrySummaryDto,
+  type SpringDto,
+} from "@/lib/api";
 import { formatYear } from "@/lib/numbers";
 import { pageMetadata } from "@/lib/site-meta";
 
@@ -31,6 +39,11 @@ export default async function Page({ params }: PageProps<"/[locale]/discover">) 
   setRequestLocale(locale);
   const t = await getTranslations("Discover");
   const tn = await getTranslations("Nav");
+  // Both cached (part of the prerendered page) and never throwing: without the
+  // API the hero keeps its default title and the springs section is left out.
+  const [header, springs] = await Promise.all([getDiscoverPage(locale), getSprings(locale)]);
+  const customTitle = header?.title?.trim() || null;
+  const intro = header?.intro?.trim() || null;
 
   return (
     <>
@@ -39,8 +52,13 @@ export default async function Page({ params }: PageProps<"/[locale]/discover">) 
         alt={t("hero.alt")}
         crumbs={[{ label: tn("discover") }]}
         kicker={t("hero.kicker")}
-        title={t("hero.title")}
+        title={customTitle ?? t("hero.title")}
+        titleClassName={customTitle ? titleSize(customTitle) : undefined}
+        text={intro ?? undefined}
+        className={intro ? "has-intro" : undefined}
       />
+
+      {springs && springs.length > 0 && <Springs springs={springs} />}
 
       <section className="section" id="story">
         <div className="wrap split" style={{ alignItems: "flex-start" }}>
@@ -116,6 +134,72 @@ export default async function Page({ params }: PageProps<"/[locale]/discover">) 
         </div>
       </section>
     </>
+  );
+}
+
+// The hero title shrinks in two steps for long titles (same steps as the
+// news, entry and event pages), so it never overflows.
+function titleSize(title: string): string | undefined {
+  const length = Array.from(title).length;
+  if (length > 80) return "xlong";
+  if (length > 28) return "long";
+  return undefined;
+}
+
+// The published springs, one row each: text on one side, photos on the other,
+// swapping sides from row to row (the grid follows the reading direction, so
+// this is right in Arabic and English). On phones: photos on top, no swapping
+// (globals.css, .springs). The text may be Arabic on the English page (no
+// English entered), hence dir="auto".
+async function Springs({ springs }: { springs: SpringDto[] }) {
+  const t = await getTranslations("Discover.springs");
+  return (
+    <section className="section springs" id="springs" aria-labelledby="springs-title">
+      <div className="wrap">
+        <div className="head-row" data-reveal>
+          <h2 className="title" id="springs-title">
+            {t("title")}
+          </h2>
+        </div>
+        <div className="spring-rows">
+          {springs.map((s, i) => {
+            const photos = s.photos
+              .map((p) => coverUrl(p.url))
+              .filter((url): url is string => url !== null);
+            const classes = ["spring-row", i % 2 === 1 && "flip", photos.length === 0 && "no-photos"];
+            return (
+              <article
+                key={s.id}
+                className={classes.filter(Boolean).join(" ")}
+                aria-labelledby={`spring-${s.id}`}
+                data-reveal
+              >
+                <div className="spring-text">
+                  <h3 className="spring-name" id={`spring-${s.id}`} dir="auto">
+                    {s.name}
+                  </h3>
+                  <p className="lead spring-description" dir="auto">
+                    {s.description}
+                  </p>
+                </div>
+                {photos.length > 0 && (
+                  <div className="spring-photos">
+                    <NewsGallery
+                      photos={photos}
+                      title={s.name}
+                      label={t("photosLabel", { name: s.name })}
+                      sizes="(min-width: 901px) 600px, 100vw"
+                      // Only the page's first spring photo loads at once.
+                      loading={i === 0 ? "first-eager" : "lazy"}
+                    />
+                  </div>
+                )}
+              </article>
+            );
+          })}
+        </div>
+      </div>
+    </section>
   );
 }
 

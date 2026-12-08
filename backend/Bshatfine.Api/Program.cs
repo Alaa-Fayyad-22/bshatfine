@@ -85,6 +85,8 @@ app.MapEventEndpoints();
 app.MapNoticeEndpoints();
 app.MapSiteSettingsEndpoints();
 app.MapCouncilEndpoints();
+app.MapDiscoverPageEndpoints();
+app.MapSpringEndpoints();
 
 // Staff only: everything under /api/admin inherits this protection
 var admin = app.MapGroup("/api/admin")
@@ -99,5 +101,7 @@ admin.MapAdminCouncilEndpoints();
 admin.MapAdminEntryEndpoints();
 admin.MapAdminEventEndpoints();
 admin.MapAdminNoticeEndpoints();
+admin.MapAdminDiscoverPageEndpoints();
+admin.MapAdminSpringEndpoints();
 
 app.Run();

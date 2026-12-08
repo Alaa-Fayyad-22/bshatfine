@@ -62,6 +62,8 @@ public static class DependencyInjection
         services.AddScoped<IAuthSessionStore, AuthSessionStore>();
         services.AddScoped<IEventRepository, EventRepository>();
         services.AddScoped<INoticeRepository, NoticeRepository>();
+        services.AddScoped<IDiscoverPageRepository, DiscoverPageRepository>();
+        services.AddScoped<ISpringRepository, SpringRepository>();
         services.AddDataProtection()
             .SetApplicationName("Bshatfine")
             .PersistKeysToDbContext<AppDbContext>();

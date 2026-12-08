@@ -43,6 +43,16 @@ export const AUDIT_ACTIONS = {
   "council.member.photo.set": "councilMemberPhotoSet",
   "council.member.photo.removed": "councilMemberPhotoRemoved",
   "council.reordered": "councilReordered",
+  "discover.page.updated": "discoverPageUpdated",
+  "spring.created": "springCreated",
+  "spring.updated": "springUpdated",
+  "spring.deleted": "springDeleted",
+  "spring.published": "springPublished",
+  "spring.unpublished": "springUnpublished",
+  "spring.moved": "springMoved",
+  "spring.photo.added": "springPhotoAdded",
+  "spring.photo.removed": "springPhotoRemoved",
+  "spring.photo.moved": "springPhotoMoved",
   "user.created": "userCreated",
   "user.updated": "userUpdated",
   "user.role_changed": "userRoleChanged",
@@ -60,7 +70,16 @@ export function actionKey(code: string): (typeof AUDIT_ACTIONS)[AuditActionCode]
 }
 
 // Entity types in the log ("Page" only in rows written before Entries replaced Pages).
-export const AUDIT_ENTITY_TYPES = ["News", "User", "Entry", "Page", "SiteSettings", "CouncilMember"] as const;
+export const AUDIT_ENTITY_TYPES = [
+  "News",
+  "User",
+  "Entry",
+  "Page",
+  "SiteSettings",
+  "CouncilMember",
+  "DiscoverPage",
+  "Spring",
+] as const;
 
 export const LOGIN_FAIL_REASONS = {
   unknown_email: "unknownEmail",
