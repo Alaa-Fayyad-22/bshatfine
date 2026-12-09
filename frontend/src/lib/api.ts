@@ -389,18 +389,18 @@ export async function noticeExists(locale: string, id: string): Promise<boolean 
   }
 }
 
-// ---------- Discover page: header texts and springs ----------
-// Both sit at the TOP of the Discover page (the hero, then the springs), so,
-// like the urgent banner (getUrgentNotices), they are part of the prerendered
+// ---------- Discover page: header texts and places to see ----------
+// Like the urgent banner (getUrgentNotices), both are part of the prerendered
 // page: streamed in after the first paint they would push everything below
-// them down.
+// them down. The springs API holds every "place to see" (springs, heritage
+// sites, other sites), each with its category.
 //
 // Tagged DISCOVER_CACHE_TAG: every successful change in the admin expires them
 // at once (refreshDiscoverPage in ./discover-revalidate, called from
 // ./admin-api), so the next visit reads the API again. `revalidate: 60` stays
 // as a fallback in case that call ever fails.
 // Never throw: when the API cannot be reached the page shows its default title
-// and no springs, and that answer is kept for 30 seconds only.
+// and no places, and that answer is kept for 30 seconds only.
 export const DISCOVER_CACHE_TAG = "discover";
 
 // null = not set (the page shows its default text). In the requested language
@@ -413,6 +413,8 @@ export type SpringPhotoDto = { id: string; url: string };
 // `description` are the Arabic ones when no English text was entered.
 export type SpringDto = {
   id: string;
+  // "spring", "heritage" or "other".
+  category: string;
   name: string;
   description: string;
   // `url` is a same-origin path: pass it through coverUrl().

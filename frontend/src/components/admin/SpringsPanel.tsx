@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { SiteImage, smallImage } from "@/components/SiteImage";
+import { isPlaceCategory, PLACE_CATEGORIES, type PlaceCategory } from "@/config/places";
 import {
   deleteSpring,
   listSprings,
@@ -22,8 +23,10 @@ import { SpringDialog } from "./SpringDialog";
 const smallButton =
   "inline-flex min-h-11 items-center justify-center rounded-control border px-4 font-medium disabled:cursor-not-allowed disabled:opacity-50";
 
-// The springs of the Discover page (Admins and Editors): display order,
-// published or not, and every action. Same layout as the council list.
+// The places to see of the Discover page (Admins and Editors; the API calls
+// them springs): display order, category, published or not, and every action.
+// Same layout as the council list. The category filter only hides rows: the
+// numbers and moving up/down always follow the full list order.
 export function SpringsPanel() {
   const t = useTranslations("Admin.discover");
   const locale = useLocale();
@@ -38,6 +41,7 @@ export function SpringsPanel() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [filter, setFilter] = useState<"all" | PlaceCategory>("all");
   const listRef = useRef<HTMLUListElement | null>(null);
   // After a move, put focus back on the same spring's move button.
   const [focusMove, setFocusMove] = useState<{ id: string; dir: "up" | "down"; n: number } | null>(null);
@@ -105,6 +109,9 @@ export function SpringsPanel() {
     });
   }
 
+  const categoryOf = (s: AdminSpringDto): PlaceCategory => (isPlaceCategory(s.category) ? s.category : "spring");
+  const shown = springs?.filter((s) => filter === "all" || categoryOf(s) === filter) ?? null;
+
   const editing =
     typeof dialog === "string" && dialog !== "add" ? springs?.find((s) => s.id === dialog) : undefined;
 
@@ -145,8 +152,32 @@ export function SpringsPanel() {
       {springs && springs.length === 0 && <p className="mt-8 text-ink/80">{t("empty")}</p>}
 
       {springs && springs.length > 0 && (
-        <ul ref={listRef} aria-label={t("listLabel")} className="mt-8 border-t border-line">
-          {springs.map((s, i) => {
+        <div role="group" aria-label={t("filterLabel")} className="mt-8 flex flex-wrap gap-2">
+          {(["all", ...PLACE_CATEGORIES] as const).map((key) => (
+            <button
+              key={key}
+              type="button"
+              aria-pressed={filter === key}
+              onClick={() => setFilter(key)}
+              className={`inline-flex min-h-11 items-center rounded-control border px-4 text-sm font-medium ${
+                filter === key ? "border-ink bg-ink text-paper" : "border-ink/40 bg-paper"
+              }`}
+            >
+              {t(`filters.${key}`)}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {shown && springs && springs.length > 0 && shown.length === 0 && (
+        <p className="mt-6 text-ink/80">{t("filterEmpty")}</p>
+      )}
+
+      {springs && shown && shown.length > 0 && (
+        <ul ref={listRef} aria-label={t("listLabel")} className="mt-6 border-t border-line">
+          {shown.map((s) => {
+            // The place in the full list (the filter only hides rows).
+            const i = springs.indexOf(s);
             const busy = busyId !== null;
             const waiting = isRateLimited(problem);
             const thumb = coverUrl(s.photos[0]?.url);
@@ -159,6 +190,12 @@ export function SpringsPanel() {
                   <div className="min-w-0 flex-1">
                     <p className="flex flex-wrap items-baseline gap-x-3">
                       <span className="text-sm text-ink/60">{num(i + 1)}</span>
+                      <span
+                        data-category={categoryOf(s)}
+                        className="inline-flex items-center rounded-full border border-clay/60 px-2.5 py-0.5 text-xs font-semibold text-clay"
+                      >
+                        {t(`categories.${categoryOf(s)}`)}
+                      </span>
                       <span lang="ar" dir="rtl" className="text-lg font-bold break-words">
                         {s.nameAr}
                       </span>

@@ -16,6 +16,7 @@ public class SpringConfiguration : IEntityTypeConfiguration<Spring>
         builder.Property(s => s.NameEn).HasMaxLength(Spring.NameMaxLength);
         builder.Property(s => s.DescriptionAr).IsRequired().HasMaxLength(Spring.DescriptionMaxLength);
         builder.Property(s => s.DescriptionEn).HasMaxLength(Spring.DescriptionMaxLength);
+        builder.Property(s => s.Category).IsRequired().HasMaxLength(Spring.CategoryMaxLength);
 
         builder.Property(s => s.Version).IsRowVersion(); // PostgreSQL xmin
 

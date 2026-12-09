@@ -295,10 +295,20 @@
       "filtersLabel": "Filter places",
       "filters": {
         "all": "All",
+        "spring": "Springs",
         "heritage": "Heritage",
-        "nature": "Nature",
-        "village-life": "Village life"
-      }
+        "other": "Other sites"
+      },
+      "categories": {
+        "spring": "Spring",
+        "heritage": "Heritage",
+        "other": "Other site"
+      },
+      "listLabel": "Places to see",
+      "previous": "Previous places",
+      "next": "Next places",
+      "close": "Close",
+      "photosLabel": "Photos of {name}"
     },
     "before": {
       "kicker": "Before",
@@ -308,10 +318,6 @@
         "eat": { "num": "ii", "title": "Where to eat", "text": "[Local restaurants and cafés, listed with their consent.]" },
         "stay": { "num": "iii", "title": "Where to stay", "text": "[Guesthouses and rentals in and around the village.]" }
       }
-    },
-    "springs": {
-      "title": "Springs",
-      "photosLabel": "Photos of {name}"
     }
   },
   "Municipality": {
@@ -1105,7 +1111,7 @@
     },
     "discover": {
       "title": "Discover page",
-      "intro": "The springs of the public Discover page, and (for Admins) the title and introduction at the top of the page.",
+      "intro": "The places to see on the public Discover page, and (for Admins) the title and introduction at the top of the page.",
       "headerTitle": "Page header",
       "headerIntro": "The big title and the text under it, on the photo at the top of the page. Leave a field empty to show the default text. Each language is separate: an empty English field never shows the Arabic text.",
       "headerLoading": "Loading the page header",
@@ -1123,13 +1129,13 @@
       "headerSavedOk": "Page header saved. The public page shows it right away.",
       "headerConflictTitle": "Someone else changed the page header",
       "headerConflictText": "Someone else saved the page header after you opened this page, so your changes were not saved. What you typed is still in the form. Copy it if you need it, then load the latest version.",
-      "springsTitle": "Springs",
-      "springsIntro": "Published springs appear on the Discover page in this order, each with its photos. New springs start hidden. Changes show on the public page right away.",
-      "add": "Add spring",
-      "loading": "Loading springs",
+      "springsTitle": "Places to see",
+      "springsIntro": "Published places appear under “Places to see” on the Discover page in this order, each with its category and photos. New places start hidden. Changes show on the public page right away.",
+      "add": "Add place",
+      "loading": "Loading places",
       "retry": "Try again",
-      "empty": "There are no springs yet.",
-      "listLabel": "Springs",
+      "empty": "There are no places yet.",
+      "listLabel": "Places to see",
       "published": "Published",
       "unpublished": "Hidden from visitors",
       "noEnglish": "No English version",
@@ -1150,13 +1156,21 @@
       "delete": "Delete",
       "deleteLabel": "Delete: {name}",
       "deletedOk": "{name} was deleted.",
-      "deleteTitle": "Delete this spring?",
-      "deleteQuestion": "Delete the spring <name>{spring}</name>?",
-      "deleteWarning": "The spring and all its photos are deleted permanently. This cannot be undone. To only hide it from visitors, unpublish it instead.",
+      "deleteTitle": "Delete this place?",
+      "deleteQuestion": "Delete the place <name>{spring}</name>?",
+      "deleteWarning": "The place and all its photos are deleted permanently. This cannot be undone. To only hide it from visitors, unpublish it instead.",
       "deleteYes": "Yes, delete",
       "deleting": "Deleting…",
-      "addTitle": "Add a spring",
-      "editTitle": "Edit spring",
+      "addTitle": "Add a place",
+      "editTitle": "Edit place",
+      "category": "Category",
+      "categoryPlaceholder": "Choose a category",
+      "categoryHint": "Required. The tab the place is listed under on the Discover page.",
+      "categoryRequired": "Choose a category.",
+      "categories": { "spring": "Spring", "heritage": "Heritage", "other": "Other site" },
+      "filterLabel": "Show places",
+      "filters": { "all": "All", "spring": "Springs", "heritage": "Heritage", "other": "Other sites" },
+      "filterEmpty": "No places in this category.",
       "nameAr": "Name (Arabic)",
       "nameEn": "Name (English)",
       "descriptionAr": "Description (Arabic)",
@@ -1170,13 +1184,13 @@
       "cancel": "Cancel",
       "createdOk": "{name} was added at the end of the list, hidden from visitors. You can now add photos.",
       "savedOk": "Changes saved.",
-      "photosAfterSave": "You can add photos after saving the spring.",
-      "photosFull": "This spring has {max} photos, the maximum. Delete one to add another.",
-      "photosSkipped": "{count, plural, one {{n} photo was not added} other {{n} photos were not added}}: a spring can have at most {max} photos.",
-      "photosNotFound": "The spring or the photo no longer exists. Reload the page.",
-      "conflictTitle": "Someone else changed this spring",
-      "conflictText": "Someone else saved this spring after you opened it, so your changes were not saved. What you typed is still in the form. Copy it if you need it, then load the latest version.",
-      "gone": "This spring no longer exists."
+      "photosAfterSave": "You can add photos after saving the place.",
+      "photosFull": "This place has {max} photos, the maximum. Delete one to add another.",
+      "photosSkipped": "{count, plural, one {{n} photo was not added} other {{n} photos were not added}}: a place can have at most {max} photos.",
+      "photosNotFound": "The place or the photo no longer exists. Reload the page.",
+      "conflictTitle": "Someone else changed this place",
+      "conflictText": "Someone else saved this place after you opened it, so your changes were not saved. What you typed is still in the form. Copy it if you need it, then load the latest version.",
+      "gone": "This place no longer exists."
     },
     "errors": {
       "errorLabel": "Error",

@@ -49,7 +49,7 @@ public class SpringService(
         var spring = await exclusive.RunAsync(OrderLock, async () =>
         {
             var order = await repository.GetNextDisplayOrderAsync(ct);
-            var created = Spring.Create(ToValues(request.NameAr, request.NameEn, request.DescriptionAr, request.DescriptionEn), order);
+            var created = Spring.Create(ToValues(request.NameAr, request.NameEn, request.DescriptionAr, request.DescriptionEn, request.Category), order);
             repository.Add(created);
             await repository.SaveChangesAsync(ct);
             return created;
@@ -69,7 +69,7 @@ public class SpringService(
             return null;
 
         repository.SetExpectedVersion(spring, version);
-        spring.Update(ToValues(request.NameAr, request.NameEn, request.DescriptionAr, request.DescriptionEn));
+        spring.Update(ToValues(request.NameAr, request.NameEn, request.DescriptionAr, request.DescriptionEn, request.Category));
         await repository.SaveChangesAsync(ct);
 
         await audit.LogAsync(new AuditEvent(AuditActions.SpringUpdated, "Spring", id.ToString()), ct);
@@ -232,13 +232,14 @@ public class SpringService(
 
     // ---------- Helpers ----------
 
-    private static SpringValues ToValues(string? nameAr, string? nameEn, string? descriptionAr, string? descriptionEn) =>
-        new(nameAr, nameEn, descriptionAr, descriptionEn);
-
     private static int ParseDirection(string direction) => direction?.ToLowerInvariant() switch
     {
         "up" => -1,
         "down" => 1,
         _ => throw new DomainException("The direction must be \"up\" or \"down\".")
     };
+
+    private static SpringValues ToValues(string? nameAr, string? nameEn, string? descriptionAr, string? descriptionEn, string? category) =>
+    new(nameAr, nameEn, descriptionAr, descriptionEn, category);
 }
+

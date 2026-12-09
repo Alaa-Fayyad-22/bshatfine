@@ -31,9 +31,8 @@ function Chevron() {
 // next click is instant; the others are not loaded until they become a
 // neighbour. None is high priority: that is the hero photo above (the LCP).
 //
-// Also used for the springs of the Discover page (several on one page): there
-// `label` names the spring, `sizes` fits its column, and `loading` keeps every
-// photo but the page's first one lazy.
+// Also used in the detail panel of the Discover page's "Places to see"
+// (PlacesCarousel): there `label` names the place and `sizes` fits the panel.
 export function NewsGallery({
   photos,
   title,

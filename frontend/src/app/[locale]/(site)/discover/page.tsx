@@ -6,21 +6,13 @@ import { hasLocale } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { directionOf, LanguageNote } from "@/components/LanguageNote";
 import { Preparing } from "@/components/Preparing";
-import { Filters } from "@/components/site/Filters";
 import { Hero } from "@/components/site/Hero";
-import { NewsGallery } from "@/components/site/NewsGallery";
-import { CARD_SIZES, Photo, photoSrc } from "@/components/site/Photo";
-import { ENTRY_RULES, knownCategory, PLACE_PHOTO } from "@/config/entries";
+import { photoSrc } from "@/components/site/Photo";
+import { PlacesCarousel, type PlaceItem } from "@/components/site/PlacesCarousel";
+import { isPlaceCategory } from "@/config/places";
 import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
-import {
-  coverUrl,
-  getDiscoverPage,
-  getEntries,
-  getSprings,
-  type EntrySummaryDto,
-  type SpringDto,
-} from "@/lib/api";
+import { coverUrl, getDiscoverPage, getEntries, getSprings, type SpringDto } from "@/lib/api";
 import { formatYear } from "@/lib/numbers";
 import { pageMetadata } from "@/lib/site-meta";
 
@@ -29,6 +21,12 @@ export async function generateMetadata({
 }: PageProps<"/[locale]/discover">): Promise<Metadata> {
   return pageMetadata((await params).locale, "discover");
 }
+
+// This page blocks on purpose (see Page below): the header texts and the
+// places to see are read (cached) before it renders, so they are in the first
+// HTML and nothing below them moves when they arrive. Tell the dev-time
+// instant-navigation check that this is intended.
+export const instant = false;
 
 const GLANCE = ["altitude", "beirut", "district", "residents"] as const;
 const STEPS = ["here", "eat", "stay"] as const;
@@ -39,9 +37,11 @@ export default async function Page({ params }: PageProps<"/[locale]/discover">) 
   setRequestLocale(locale);
   const t = await getTranslations("Discover");
   const tn = await getTranslations("Nav");
-  // Both cached (part of the prerendered page) and never throwing: without the
-  // API the hero keeps its default title and the springs section is left out.
-  const [header, springs] = await Promise.all([getDiscoverPage(locale), getSprings(locale)]);
+  // Both cached (part of the prerendered page, so "Places to see" is in the
+  // first HTML and nothing moves when it arrives) and never throwing: without
+  // the API the hero keeps its default title and the places say they could
+  // not be loaded.
+  const [header, places] = await Promise.all([getDiscoverPage(locale), getSprings(locale)]);
   const customTitle = header?.title?.trim() || null;
   const intro = header?.intro?.trim() || null;
 
@@ -57,8 +57,6 @@ export default async function Page({ params }: PageProps<"/[locale]/discover">) 
         text={intro ?? undefined}
         className={intro ? "has-intro" : undefined}
       />
-
-      {springs && springs.length > 0 && <Springs springs={springs} />}
 
       <section className="section" id="story">
         <div className="wrap split" style={{ alignItems: "flex-start" }}>
@@ -97,20 +95,19 @@ export default async function Page({ params }: PageProps<"/[locale]/discover">) 
         </div>
       </section>
 
-      <section className="section band" id="places">
+      <section className="section band" id="places" aria-labelledby="places-kicker places-title">
         <div className="wrap">
-          {/* The published places, read live. The filter buttons come with the
-              list (there is nothing to filter while it is empty). */}
-          <Suspense
-            fallback={
-              <>
-                <PlacesHead />
-                <Loading />
-              </>
-            }
-          >
-            <Places locale={locale} />
-          </Suspense>
+          <div className="head-row" data-reveal>
+            <div>
+              <span className="kicker" id="places-kicker">
+                {t("places.kicker")}
+              </span>
+              <h2 className="title" id="places-title">
+                {t("places.title")}
+              </h2>
+            </div>
+          </div>
+          <Places places={places} />
         </div>
       </section>
 
@@ -146,63 +143,6 @@ function titleSize(title: string): string | undefined {
   return undefined;
 }
 
-// The published springs, one row each: text on one side, photos on the other,
-// swapping sides from row to row (the grid follows the reading direction, so
-// this is right in Arabic and English). On phones: photos on top, no swapping
-// (globals.css, .springs). The text may be Arabic on the English page (no
-// English entered), hence dir="auto".
-async function Springs({ springs }: { springs: SpringDto[] }) {
-  const t = await getTranslations("Discover.springs");
-  return (
-    <section className="section springs" id="springs" aria-labelledby="springs-title">
-      <div className="wrap">
-        <div className="head-row" data-reveal>
-          <h2 className="title" id="springs-title">
-            {t("title")}
-          </h2>
-        </div>
-        <div className="spring-rows">
-          {springs.map((s, i) => {
-            const photos = s.photos
-              .map((p) => coverUrl(p.url))
-              .filter((url): url is string => url !== null);
-            const classes = ["spring-row", i % 2 === 1 && "flip", photos.length === 0 && "no-photos"];
-            return (
-              <article
-                key={s.id}
-                className={classes.filter(Boolean).join(" ")}
-                aria-labelledby={`spring-${s.id}`}
-                data-reveal
-              >
-                <div className="spring-text">
-                  <h3 className="spring-name" id={`spring-${s.id}`} dir="auto">
-                    {s.name}
-                  </h3>
-                  <p className="lead spring-description" dir="auto">
-                    {s.description}
-                  </p>
-                </div>
-                {photos.length > 0 && (
-                  <div className="spring-photos">
-                    <NewsGallery
-                      photos={photos}
-                      title={s.name}
-                      label={t("photosLabel", { name: s.name })}
-                      sizes="(min-width: 901px) 600px, 100vw"
-                      // Only the page's first spring photo loads at once.
-                      loading={i === 0 ? "first-eager" : "lazy"}
-                    />
-                  </div>
-                )}
-              </article>
-            );
-          })}
-        </div>
-      </div>
-    </section>
-  );
-}
-
 async function Loading() {
   const t = await getTranslations("Entries");
   return (
@@ -222,9 +162,9 @@ async function LoadError() {
 }
 
 // null when the API cannot be reached (the section then says so).
-async function load(kind: "history" | "place", locale: string) {
+async function loadHistory(locale: string) {
   try {
-    return await getEntries(kind, locale);
+    return await getEntries("history", locale);
   } catch {
     return null;
   }
@@ -233,7 +173,7 @@ async function load(kind: "history" | "place", locale: string) {
 // The village story: the published history entries in their order (year,
 // title, summary, cover if any), each leading to its own page.
 async function Story({ locale }: { locale: string }) {
-  const entries = await load("history", locale);
+  const entries = await loadHistory(locale);
   if (entries === null) return <LoadError />;
   if (entries.length === 0) return <Preparing />;
 
@@ -271,95 +211,23 @@ async function Story({ locale }: { locale: string }) {
   );
 }
 
-async function PlacesHead({ entries }: { entries?: EntrySummaryDto[] }) {
-  const t = await getTranslations("Discover");
-  return (
-    <div className="head-row" data-reveal>
-      <div>
-        <span className="kicker">{t("places.kicker")}</span>
-        <h2 className="title">{t("places.title")}</h2>
-      </div>
-      {entries && entries.length > 0 && (
-        <Filters
-          group="places"
-          label={t("places.filtersLabel")}
-          style={{ margin: 0 }}
-          options={(["all", ...ENTRY_RULES.place.categories] as const).map((key) => ({
-            key,
-            label: t(`places.filters.${key}`),
-          }))}
-        />
-      )}
-    </div>
-  );
+// The published places to see (the springs API holds them all), in their
+// order, as PlacesCarousel items: only usable photo paths, and an unknown
+// category shown as a spring (what the API stores when none is given).
+function toItem(p: SpringDto): PlaceItem {
+  return {
+    id: p.id,
+    category: isPlaceCategory(p.category) ? p.category : "spring",
+    name: p.name,
+    description: p.description,
+    photos: p.photos.map((ph) => coverUrl(ph.url)).filter((url): url is string => url !== null),
+  };
 }
 
-// Places to see: the published places in their order, filtered by category.
-async function Places({ locale }: { locale: string }) {
-  const t = await getTranslations("Entries");
-  const entries = await load("place", locale);
-  if (entries === null) {
-    return (
-      <>
-        <PlacesHead />
-        <LoadError />
-      </>
-    );
-  }
-  if (entries.length === 0) {
-    return (
-      <>
-        <PlacesHead />
-        <Preparing />
-      </>
-    );
-  }
-
-  return (
-    <>
-      <PlacesHead entries={entries} />
-      <div className="grid g3" data-filter-items="places">
-        {entries.map((e) => {
-          const category = knownCategory("place", e.category);
-          const cover = coverUrl(e.coverImageUrl);
-          return (
-            <Link
-              key={e.id}
-              className="pcard"
-              href={`/entries/${e.id}`}
-              data-cat={category ?? undefined}
-              data-reveal
-            >
-              {cover ? (
-                <SiteImage
-                  src={smallImage(cover)}
-                  alt={e.title}
-                  width={840}
-                  height={1260}
-                  sizes={CARD_SIZES}
-                  style={{ height: 420 }}
-                />
-              ) : (
-                // No cover: one of the village photos, decorative.
-                <Photo
-                  name={category ? PLACE_PHOTO[category] : ENTRY_RULES.place.photo}
-                  alt=""
-                  sizes={CARD_SIZES}
-                  style={{ height: 420 }}
-                />
-              )}
-              {category && <span className="label">{t(`categories.place.${category}`)}</span>}
-              <span className="t" lang={e.language} dir={directionOf(e.language)}>
-                {e.title}
-              </span>
-              <span className="d" lang={e.language} dir={directionOf(e.language)}>
-                {e.summary}
-              </span>
-              <LanguageNote language={e.language} locale={locale} of="Entries" />
-            </Link>
-          );
-        })}
-      </div>
-    </>
-  );
+// Places to see: the carousel, or a note when there is nothing (yet) or the
+// API could not be reached.
+async function Places({ places }: { places: SpringDto[] | null }) {
+  if (places === null) return <LoadError />;
+  if (places.length === 0) return <Preparing />;
+  return <PlacesCarousel items={places.map(toItem)} />;
 }

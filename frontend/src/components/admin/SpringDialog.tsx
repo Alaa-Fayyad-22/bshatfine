@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { isPlaceCategory, PLACE_CATEGORIES } from "@/config/places";
 import { formatNumber } from "@/lib/numbers";
 import {
   AdminApiError,
@@ -20,10 +21,12 @@ import { isRateLimited, ProblemNotice } from "./ProblemNotice";
 import { SpringPhotos } from "./SpringPhotos";
 
 type Values = SpringInput;
-const emptyValues: Values = { nameAr: "", nameEn: "", descriptionAr: "", descriptionEn: "" };
+// A new place starts without a category: the editor has to choose one.
+const emptyValues: Values = { category: "", nameAr: "", nameEn: "", descriptionAr: "", descriptionEn: "" };
 
 function toValues(s: AdminSpringDto): Values {
   return {
+    category: isPlaceCategory(s.category) ? s.category : "spring",
     nameAr: s.nameAr,
     nameEn: s.nameEn ?? "",
     descriptionAr: s.descriptionAr,
@@ -31,7 +34,7 @@ function toValues(s: AdminSpringDto): Values {
   };
 }
 
-// Add / edit one spring in a native <dialog>, like the council member dialog.
+// Add / edit one place to see (a spring, heritage site or other site) in a native <dialog>, like the council member dialog.
 // Adding saves the spring and then stays open in edit mode, because photos need
 // a saved spring. Every photo change returns the spring with a new version: it
 // is adopted (keeping whatever is typed), so the next text save is not a 409.
@@ -81,9 +84,10 @@ function Body({
   const [rate, setRate] = useState<Problem | null>(null);
   const [conflict, setConflict] = useState(false);
   const [reloading, setReloading] = useState(false);
-  const [missing, setMissing] = useState<{ nameAr?: true; descriptionAr?: true }>({});
+  const [missing, setMissing] = useState<{ category?: true; nameAr?: true; descriptionAr?: true }>({});
   const nameArRef = useRef<HTMLInputElement | null>(null);
   const descriptionArRef = useRef<HTMLTextAreaElement | null>(null);
+  const categoryRef = useRef<HTMLSelectElement | null>(null);
 
   const waiting = isRateLimited(rate);
   const locked = busy || photosBusy;
@@ -91,7 +95,7 @@ function Body({
 
   // The dialog is opened by the parent's effect, which runs after this one.
   useEffect(() => {
-    const timer = setTimeout(() => nameArRef.current?.focus(), 0);
+    const timer = setTimeout(() => categoryRef.current?.focus(), 0);
     return () => clearTimeout(timer);
   }, []);
 
@@ -113,10 +117,15 @@ function Body({
 
   async function save() {
     const missingNow = {
+      ...(isPlaceCategory(values.category) ? {} : { category: true as const }),
       ...(values.nameAr.trim() ? {} : { nameAr: true as const }),
       ...(values.descriptionAr.trim() ? {} : { descriptionAr: true as const }),
     };
     setMissing(missingNow);
+    if (missingNow.category) {
+      setError(t("categoryRequired"));
+      return categoryRef.current?.focus();
+    }
     if (missingNow.nameAr) {
       setError(t("nameArRequired"));
       return nameArRef.current?.focus();
@@ -223,6 +232,38 @@ function Body({
         }}
         className="grid gap-5"
       >
+        <div className="max-w-sm">
+          <label htmlFor={`${uid}-category`} className="block font-medium">
+            {t("category")}
+          </label>
+          <select
+            ref={categoryRef}
+            id={`${uid}-category`}
+            required
+            aria-required
+            aria-invalid={missing.category || undefined}
+            aria-describedby={`${uid}-category-hint`}
+            disabled={locked}
+            value={values.category}
+            onChange={(e) => setValues((v) => ({ ...v, category: e.target.value }))}
+            className={inputClass}
+          >
+            {/* Only while adding: an existing place always has a category. */}
+            {!isPlaceCategory(values.category) && (
+              <option value="" disabled>
+                {t("categoryPlaceholder")}
+              </option>
+            )}
+            {PLACE_CATEGORIES.map((c) => (
+              <option key={c} value={c}>
+                {t(`categories.${c}`)}
+              </option>
+            ))}
+          </select>
+          <p id={`${uid}-category-hint`} className="mt-1 text-sm text-ink/70">
+            {t("categoryHint")}
+          </p>
+        </div>
         <div className="grid gap-5 md:grid-cols-2">
           {field("nameAr", t("nameAr"), { required: true, inputRef: nameArRef })}
           {field("nameEn", t("nameEn"))}

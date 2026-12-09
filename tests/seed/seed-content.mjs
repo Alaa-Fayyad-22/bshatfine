@@ -205,4 +205,97 @@ export const CONTENT = {
       { title: "Summary of the September council decisions",
         body: "At its monthly meeting the council approved continuing the water network project, organising the autumn cleaning campaign, and studying the renovation of the public garden." }) } },
   ],
+
+  // ------------------------------------------------------------------ PLACES TO SEE (15) - Discover page
+  // Held by the springs API, each with its category: 5 springs, 5 heritage
+  // sites, 5 other sites. photos: how many sample photos to generate (each is
+  // labelled with its category, number and photo number, e.g. "HERITAGE 3
+  // PHOTO 2/4"). palette: [sky top, sky bottom, sun, far hills, near hills,
+  // extra], one family of colours per category; the extra colour is a pool of
+  // water for springs and a stone wall with arches for heritage sites.
+  // The 4th of each category has no English on purpose: /en shows its Arabic.
+  springs: [
+    // springs: blues and greens, with water
+    { category: "spring", photos: 3, palette: ["#cde6dc", "#f2f1e0", "#f5d27a", "#7fae8c", "#3f6e4c", "#4f9fb8"],
+      nameAr: "عين الضيعة القديمة",
+      descriptionAr: "أقدم ينابيع البلدة وأقربها إلى الساحة العامة، تنساب مياهه من جرن حجري قديم تحت شجرة دلب كبيرة. كانت النساء يقصدنه صباحاً بالجرار، وما زال الأهالي يملأون منه الماء في الصيف.",
+      nameEn: "Ain el-Dayaa, the old village spring",
+      descriptionEn: "The oldest of the village springs and the closest to the main square, flowing from an old stone basin under a large plane tree. Women used to come here in the morning with clay jars, and residents still fill bottles here in summer." },
+    { category: "spring", photos: 2, palette: ["#c4e0ea", "#eef3ee", "#f3d98a", "#86b4a8", "#3d6a62", "#3f8fb0"],
+      nameAr: "نبع الصفصاف في الوادي",
+      descriptionAr: "ينبع عند أسفل الوادي بين أشجار الصفصاف والحور، وتجري مياهه في ساقية تروي البساتين المجاورة. المكان ظليل وبارد حتى في أيام آب الحارّة، والدرب إليه ترابية ومنحدرة.",
+      nameEn: "Willow Spring in the valley",
+      descriptionEn: "It rises at the bottom of the valley among willows and poplars, and its water runs along a channel that waters the nearby orchards. The spot stays shady and cool even on hot August days; the path down is steep and unpaved." },
+    { category: "spring", photos: 4, palette: ["#b9d3e8", "#e9f0f2", "#f3d7a0", "#7da3b8", "#3f5f7e", "#3f8fc0"],
+      nameAr: "عين التينة المرمّمة",
+      descriptionAr: "سُمّي بهذا الاسم نسبةً إلى شجرة تين معمّرة تظلّل مصبّه. رمّمته البلدية مؤخراً فأعادت بناء الجدران الحجرية ووضعت مقاعد للاستراحة. مياهه غزيرة في الربيع بعد ذوبان الثلوج.",
+      nameEn: "The restored Fig Tree Spring",
+      descriptionEn: "Named after the old fig tree that shades its outlet. The municipality recently restored it, rebuilding the stone walls and adding benches to rest on. Its flow is strongest in spring, after the snow melts." },
+    { category: "spring", photos: 2, palette: ["#d2ece4", "#f4f6ea", "#f1cf86", "#8fbf9a", "#467a52", "#5aa8b8"],
+      nameAr: "نبع المغارة على طريق المطلّ",
+      descriptionAr: "ينبع من شقّ صخري عند مدخل مغارة صغيرة على طريق المطلّ، وتتساقط مياهه قطرةً قطرة في بركة صافية. يقصده المتنزّهون للاستراحة خلال مسار المشي. يُرجى عدم الدخول إلى المغارة والحفاظ على نظافة المكان." },
+    { category: "spring", photos: 3, palette: ["#c8e4f0", "#f0f5f0", "#f6dc90", "#7fb09a", "#35664e", "#2f86b0"],
+      nameAr: "عين الحور",
+      descriptionAr: "نبع صغير تحيط به أشجار الحور العالية عند الطرف الشمالي للبلدة. تُجمع مياهه في بركة حجرية كانت تُستعمل قديماً لسقي المواشي.\nأجمل أوقات زيارته في الخريف حين تصفرّ أوراق الحور.",
+      nameEn: "Poplar Spring",
+      descriptionEn: "A small spring ringed by tall poplars at the northern edge of the village. Its water collects in a stone pool once used to water livestock.\nIt is at its most beautiful in autumn, when the poplar leaves turn yellow." },
+
+    // heritage: warm sandstone and ochre, with a stone wall and arches
+    { category: "heritage", photos: 3, palette: ["#f0dcc0", "#f8efe2", "#eab26a", "#c2a07a", "#86684a", "#d8c09a"],
+      nameAr: "معصرة الزيتون القديمة",
+      descriptionAr: "معصرة حجرية تعود إلى أواخر القرن التاسع عشر، ما زال فيها حجر الرحى الكبير وأدوات العصر الخشبية. كانت العائلات تحمل إليها الزيتون على الدواب في موسم القطاف. تُفتح للزوار في أيام المناسبات.",
+      nameEn: "The old olive press",
+      descriptionEn: "A stone olive press from the late nineteenth century that still has its great millstone and wooden pressing tools. Families brought their olives here on mules at harvest time. It opens to visitors on special days." },
+    { category: "heritage", photos: 4, palette: ["#ecd3b8", "#f7ece0", "#e9a560", "#b8937a", "#7a5a46", "#dcc4a4"],
+      nameAr: "البيت ذو القناطر الثلاث",
+      descriptionAr: "بيت لبناني تقليدي بواجهة من ثلاث قناطر وسقف من القرميد الأحمر، بناه معلّمو العمار من أبناء المنطقة. رُمّم بعناية مع الحفاظ على حجارته ونوافذه الأصلية. يمكن مشاهدته من الطريق، فهو ملك خاص.",
+      nameEn: "The house of three arches",
+      descriptionEn: "A traditional Lebanese house with a three-arched façade and a red tiled roof, built by local master builders. It was carefully restored, keeping its original stones and windows. It is private: please view it from the road." },
+    { category: "heritage", photos: 2, palette: ["#efd9b4", "#f9f0dc", "#f0b45a", "#c8a46a", "#8a6a3a", "#e0c89c"],
+      nameAr: "الطاحونة المائية",
+      descriptionAr: "طاحونة قديمة على مجرى النهر كانت تطحن القمح للبلدة والقرى المجاورة، تديرها المياه المتدفقة من الينابيع. بقيت جدرانها الحجرية وقناة المياه التي كانت تدير الحجر. يصل إليها درب قصير من الطريق العام.",
+      nameEn: "The water mill",
+      descriptionEn: "An old mill on the river that ground wheat for the village and its neighbours, driven by water from the springs. Its stone walls and the channel that turned the millstone still stand. A short path leads to it from the main road." },
+    { category: "heritage", photos: 3, palette: ["#e8d0c0", "#f6ebe4", "#e6a070", "#b08a7a", "#6e5048", "#d4b8a4"],
+      nameAr: "الدرج الحجري في الحي القديم",
+      descriptionAr: "درج من الحجر الصخري يصعد بين بيوت الحي القديم وأزقّته الضيّقة، بُني قبل أكثر من قرن ليربط البيوت بالنبع. التجوّل فيه سيراً على الأقدام يعطي صورة عن حياة البلدة في الماضي." },
+    { category: "heritage", photos: 2, palette: ["#f2e0c4", "#faf3e6", "#ecb874", "#c6a882", "#8c7052", "#e4cfac"],
+      nameAr: "المدرسة القديمة",
+      descriptionAr: "أول مدرسة في البلدة، مبنى حجري صغير من غرفتين تعلّم فيه أجيال من الأهالي القراءة والحساب. تحوّل اليوم إلى قاعة للنشاطات الثقافية والمعارض. تزيّن بابه قنطرة حجرية منقوش عليها تاريخ بنائه.",
+      nameEn: "The old school",
+      descriptionEn: "The village's first school, a small two-room stone building where generations learned to read and count. Today it is a hall for cultural activities and exhibitions. A carved stone arch over its door bears the year it was built." },
+
+    // other sites: greens, sunsets and violets, open landscape
+    { category: "other", photos: 3, palette: ["#f3c9b0", "#f9e6d6", "#f29a5a", "#9a8fb0", "#5a4e78", null],
+      nameAr: "المطلّ البانورامي على الوادي",
+      descriptionAr: "من المطلّ يمكن رؤية وادي الشوف والقرى المجاورة، وفي الأيام الصافية يظهر البحر في الأفق. يُنصح بزيارته عند الغروب، مع الحرص على النظافة وعدم ترك النفايات.",
+      nameEn: "Panoramic viewpoint over the valley",
+      descriptionEn: "From the viewpoint you can see the Chouf valley and the neighbouring villages, and on clear days the sea on the horizon. Best visited at sunset; please keep the place clean." },
+    { category: "other", photos: 4, palette: ["#d6e8c8", "#f2f4e2", "#f2cf72", "#8fb070", "#3e6232", null],
+      nameAr: "درب حرج الصنوبر",
+      descriptionAr: "مسار مشي بطول ثلاثة كيلومترات تقريباً بين أشجار الصنوبر والسنديان، يبدأ من آخر الحي الغربي. الدرب سهل ومناسب للعائلات، وتنتشر على طوله مقاعد خشبية. يُمنع إشعال النار في الحرج.",
+      nameEn: "Pine forest trail",
+      descriptionEn: "A walking trail of about three kilometres through pine and oak woods, starting at the end of the western quarter. It is easy and suitable for families, with wooden benches along the way. Lighting fires in the woods is not allowed." },
+    { category: "other", photos: 2, palette: ["#e2d4ec", "#f4eef6", "#f0b880", "#a890b8", "#5e4a7a", null],
+      nameAr: "الساحة العامة",
+      descriptionAr: "قلب البلدة وملتقى أهلها، تحيط بها البيوت القديمة والمحال الصغيرة. تُقام فيها المناسبات والاحتفالات، وهي المكان المفضّل للقاء الأهالي في أمسيات الصيف.",
+      nameEn: "The main square",
+      descriptionEn: "The heart of the village and its meeting place, surrounded by old houses and small shops. Events and celebrations are held here, and it is the favourite place to meet on summer evenings." },
+    { category: "other", photos: 3, palette: ["#e4ecc4", "#f6f6e4", "#f4d070", "#a8b468", "#5c6a2a", null],
+      nameAr: "مصاطب الزيتون",
+      descriptionAr: "سفوح حوّلها الأجداد إلى مصاطب تحميها جدران من الحجر الجاف، وزرعوها بالزيتون والكرمة. يمرّ بينها درب زراعي هادئ يصلح للمشي في الصباح الباكر.\nفي موسم القطاف تملأها العائلات، ويُرجى احترام الملكيات الخاصة." },
+    { category: "other", photos: 2, palette: ["#cfe0d8", "#eef2ec", "#eec486", "#7c9c90", "#34544c", null],
+      nameAr: "الطريق إلى محمية أرز الشوف",
+      descriptionAr: "تقع البلدة على مسافة قصيرة بالسيارة من مداخل محمية أرز الشوف، أكبر محمية طبيعية في لبنان. يمكن الجمع في يوم واحد بين زيارة البلدة والمشي بين الأرز المعمّر في المحمية.",
+      nameEn: "On the way to the Shouf Cedar Reserve",
+      descriptionEn: "The village is a short drive from the entrances of the Shouf Cedar Reserve, Lebanon's largest nature reserve. A visit to the village and a walk among the ancient cedars fit easily into one day." },
+  ],
+
+  // ------------------------------------------------------------------ DISCOVER PAGE HEADER (Admins only)
+  discoverHeader: {
+    titleAr: "اكتشف بشتفين",
+    titleEn: "Discover Bshatfine",
+    introAr: "بلدة جبلية في قلب الشوف، تحيط بها أحراج الصنوبر والسنديان ومصاطب الزيتون. تنساب ينابيعها على مدار السنة، وكانت لأجيال ملتقى الأهالي ومصدر الماء للبيوت والبساتين. تجوّل بين أماكنها وتعرّف إلى ينابيعها وحكاياتها.",
+    introEn: "A mountain village in the heart of the Chouf, surrounded by pine and oak woods and olive terraces. Its springs flow all year round and for generations were where people met and where homes and orchards drew their water. Explore its places and get to know its springs and their stories.",
+  },
 };

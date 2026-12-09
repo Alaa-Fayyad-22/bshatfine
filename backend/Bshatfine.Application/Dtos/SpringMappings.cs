@@ -8,13 +8,15 @@ public static class SpringMappings
 {
     // English page: English text if filled in, otherwise the Arabic one
     public static SpringDto ToDto(this Spring spring, Language language, IFileStorage storage) =>
-        new(spring.Id,
-            language == Language.En ? spring.NameEn ?? spring.NameAr : spring.NameAr,
-            language == Language.En ? spring.DescriptionEn ?? spring.DescriptionAr : spring.DescriptionAr,
-            spring.ToPhotoDtos(storage));
+    new(spring.Id,
+        spring.Category,
+        language == Language.En ? spring.NameEn ?? spring.NameAr : spring.NameAr,
+        language == Language.En ? spring.DescriptionEn ?? spring.DescriptionAr : spring.DescriptionAr,
+        spring.ToPhotoDtos(storage));
 
     public static AdminSpringDto ToAdminDto(this Spring spring, IFileStorage storage) =>
         new(spring.Id,
+            spring.Category,
             spring.NameAr, spring.NameEn,
             spring.DescriptionAr, spring.DescriptionEn,
             spring.DisplayOrder, spring.IsPublished,

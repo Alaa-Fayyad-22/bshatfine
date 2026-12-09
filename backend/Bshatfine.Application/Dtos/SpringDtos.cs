@@ -2,9 +2,10 @@ namespace Bshatfine.Application.Dtos;
 
 public record SpringPhotoDto(Guid Id, string Url);
 
-// Public: one language, published springs only
+// Public: one language, published only
 public record SpringDto(
     Guid Id,
+    string Category,
     string Name,
     string Description,
     List<SpringPhotoDto> Photos);
@@ -12,6 +13,7 @@ public record SpringDto(
 // Admin: everything
 public record AdminSpringDto(
     Guid Id,
+    string Category,
     string NameAr,
     string? NameEn,
     string DescriptionAr,
@@ -23,15 +25,19 @@ public record AdminSpringDto(
     uint Version,
     List<SpringPhotoDto> Photos);
 
+// Category: "spring", "heritage" or "other"; empty = spring
 public record CreateSpringRequest(
     string? NameAr,
     string? NameEn,
     string? DescriptionAr,
-    string? DescriptionEn);
+    string? DescriptionEn,
+    string? Category);
 
+// Category empty = keep the current one
 public record UpdateSpringRequest(
     string? NameAr,
     string? NameEn,
     string? DescriptionAr,
     string? DescriptionEn,
+    string? Category,
     uint? Version);

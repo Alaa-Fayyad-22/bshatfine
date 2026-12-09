@@ -608,12 +608,16 @@ export const updateDiscoverPage = (
 ): Promise<AdminDiscoverPageDto> =>
   request("/discover-page", { method: "PUT", body: JSON.stringify({ ...values, version }) });
 
-// ---------- Springs of the Discover page (Admins and Editors) ----------
-// Every change answers with the whole spring, whose `version` has changed.
+// ---------- Places to see of the Discover page (Admins and Editors) ----------
+// The API calls them springs, but each has a category: a spring, a heritage
+// site or another site. Every change answers with the whole place, whose
+// `version` has changed.
 export type SpringPhotoDto = { id: string; url: string };
 
 export type AdminSpringDto = {
   id: string;
+  // One of PLACE_CATEGORIES (src/config/places).
+  category: string;
   nameAr: string;
   nameEn: string | null;
   descriptionAr: string;
@@ -628,6 +632,8 @@ export type AdminSpringDto = {
 };
 
 export type SpringInput = {
+  // One of PLACE_CATEGORIES. Empty: a spring on create, unchanged on update.
+  category: string;
   nameAr: string;
   nameEn: string;
   descriptionAr: string;

@@ -8,6 +8,8 @@ REM  Discover header: Admins only, ar/en texts, no Arabic fallback,
 REM  lengths, versions, restored at the end.
 REM  Springs: Editors and Admins, create, validation, publish/unpublish,
 REM  English fallback, versions, order, photos, 10-photo limit, delete.
+REM  Categories: spring, heritage or other on create and update, empty
+REM  = spring on create and unchanged on update, unknown refused, public.
 REM  Uses ONLY the local test accounts. Never touches the real Admin account.
 REM  Run it on its own, not right after api-tests.cmd (login rate limit).
 REM  Every test spring has TESTSPRING in its Arabic name; leftovers from
@@ -268,6 +270,72 @@ call :samepub "%S2%" name s2-update.json nameEn "Public en - spring 2 now shows 
 
 REM ==================================================================
 echo.
+echo === SPRINGS: categories ===
+> sc-heritage.json echo {"nameAr":"موقع TESTSPRING heritage","nameEn":"Site TESTSPRING heritage","descriptionAr":"وصف التراث","category":"heritage"}
+> sc-other.json    echo {"nameAr":"موقع TESTSPRING other","descriptionAr":"وصف موقع آخر","category":"other"}
+> sc-upper.json    echo {"nameAr":"موقع TESTSPRING upper","descriptionAr":"وصف","category":" Heritage "}
+> sc-bad.json      echo {"nameAr":"موقع TESTSPRING bad","descriptionAr":"وصف","category":"museum"}
+call :http 201 "Category - create with category heritage" POST "/api/admin/springs" editor.txt sc-heritage.json
+call :json ".id"
+set "SH=%VAL%"
+call :check ".category" "heritage" "Category - heritage saved"
+call :http 201 "Category - create with category other" POST "/api/admin/springs" admin.txt sc-other.json
+call :json ".id"
+set "SO=%VAL%"
+call :check ".category" "other" "Category - other saved"
+call :http 200 "Category - admin GET spring 1 created without a category" GET "/api/admin/springs/%S1%" admin.txt -
+call :check ".category" "spring" "Category - no category given gives spring"
+call :http 201 "Category - create with category in capitals and spaces" POST "/api/admin/springs" admin.txt sc-upper.json
+call :json ".id"
+set "SU=%VAL%"
+call :check ".category" "heritage" "Category - capitals and spaces saved as heritage"
+call :http 400 "Category - create with unknown category refused" POST "/api/admin/springs" admin.txt sc-bad.json
+call :check ".detail" "The category must be spring, heritage or other." "Category - unknown category message"
+call :http 200 "Category - admin list after creates" GET "/api/admin/springs" admin.txt -
+call :check " | Where-Object { $_.nameAr -like '*TESTSPRING bad*' } | Measure-Object | Select-Object -ExpandProperty Count" "0" "Category - refused create saved nothing"
+call :check " | Where-Object { -not $_.category } | Measure-Object | Select-Object -ExpandProperty Count" "0" "Category - every admin list item has a category"
+
+call :getver "/api/admin/springs/%SH%" admin.txt
+> sc-keep.json echo {"nameAr":"موقع TESTSPRING heritage 2","nameEn":"Site TESTSPRING heritage","descriptionAr":"وصف التراث","category":"","version":%VER%}
+call :http 200 "Category - update with empty category" PUT "/api/admin/springs/%SH%" admin.txt sc-keep.json
+call :check ".category" "heritage" "Category - empty category on update keeps heritage"
+call :same ".nameAr" sc-keep.json nameAr "Category - the rest of the update is saved"
+call :json ".version"
+> sc-nocat.json echo {"nameAr":"موقع TESTSPRING heritage 3","descriptionAr":"وصف التراث","version":%VAL%}
+call :http 200 "Category - update without a category field" PUT "/api/admin/springs/%SH%" editor.txt sc-nocat.json
+call :check ".category" "heritage" "Category - missing category on update keeps heritage"
+call :json ".version"
+> sc-badupd.json echo {"nameAr":"موقع TESTSPRING heritage 3","descriptionAr":"وصف التراث","category":"museum","version":%VAL%}
+call :http 400 "Category - update with unknown category refused" PUT "/api/admin/springs/%SH%" admin.txt sc-badupd.json
+call :check ".detail" "The category must be spring, heritage or other." "Category - unknown category message on update"
+call :getver "/api/admin/springs/%SH%" admin.txt
+> sc-move.json echo {"nameAr":"موقع TESTSPRING heritage 3","descriptionAr":"وصف التراث","category":"other","version":%VER%}
+call :http 200 "Category - update to another category" PUT "/api/admin/springs/%SH%" admin.txt sc-move.json
+call :check ".category" "other" "Category - changed from heritage to other"
+call :getver "/api/admin/springs/%SO%" admin.txt
+> sc-tospring.json echo {"nameAr":"موقع TESTSPRING other","descriptionAr":"وصف موقع آخر","category":"spring","version":%VER%}
+call :http 200 "Category - update other to spring" PUT "/api/admin/springs/%SO%" editor.txt sc-tospring.json
+call :check ".category" "spring" "Category - changed from other to spring"
+call :http 200 "Category - admin GET after refused update" GET "/api/admin/springs/%SH%" admin.txt -
+call :check ".category" "other" "Category - refused update left the category alone"
+
+call :http 200 "Category - publish the heritage-then-other place" POST "/api/admin/springs/%SH%/publish" admin.txt -
+call :check ".category" "other" "Category - publish answer has the category"
+call :http 200 "Category - publish the capitals place" POST "/api/admin/springs/%SU%/publish" admin.txt -
+call :http 200 "Category - public list Arabic" GET "/api/springs?lang=ar" - -
+call :check ".Where({ $_.id -eq '%SH%' })[0].category" "other" "Category - public item has category other"
+call :check ".Where({ $_.id -eq '%SU%' })[0].category" "heritage" "Category - public item has category heritage"
+call :check ".Where({ $_.id -eq '%S1%' })[0].category" "spring" "Category - public item has category spring"
+call :check " | Where-Object { -not $_.category } | Measure-Object | Select-Object -ExpandProperty Count" "0" "Category - every public item has a category"
+call :has "%SO%" 0 "Category - unpublished place is not public"
+call :http 200 "Category - public list English" GET "/api/springs?lang=en" - -
+call :check ".Where({ $_.id -eq '%SU%' })[0].category" "heritage" "Category - English list has the same category"
+call :http 204 "Category - delete the heritage-then-other place" DELETE "/api/admin/springs/%SH%" admin.txt -
+call :http 204 "Category - delete the other-then-spring place" DELETE "/api/admin/springs/%SO%" admin.txt -
+call :http 204 "Category - delete the capitals place" DELETE "/api/admin/springs/%SU%" editor.txt -
+
+REM ==================================================================
+echo.
 echo === SPRINGS: order ===
 call :http 200 "Admin list before moving" GET "/api/admin/springs" admin.txt -
 call :json ".id.IndexOf('%S1%')"
@@ -279,7 +347,7 @@ call :check ".id.IndexOf('%S1%') -lt $j.id.IndexOf('%S3%')" "True" "Move up once
 call :http 200 "Move spring 3 up again" POST "/api/admin/springs/%S3%/move?direction=up" editor.txt -
 call :http 200 "Admin list after two moves" GET "/api/admin/springs" admin.txt -
 call :check ".id.IndexOf('%S3%')" "%FIRSTIDX%" "Move up twice - spring 3 takes the first place"
-call :check "[0].id" "%S3%" "Move up twice - spring 3 is first in the list"
+call :check ".id.IndexOf('%S3%') -lt $j.id.IndexOf('%S1%') -and $j.id.IndexOf('%S1%') -lt $j.id.IndexOf('%S2%')" "True" "Move up twice - spring 3 is first of the test springs"
 call :check ".id.IndexOf('%S1%') -lt $j.id.IndexOf('%S2%')" "True" "Move up twice - then spring 1, then spring 2"
 call :check "[0].displayOrder -lt $j[1].displayOrder" "True" "Move up twice - display orders differ"
 call :json "[0].id"
@@ -291,7 +359,7 @@ call :http 200 "Admin list after moving the first up" GET "/api/admin/springs" a
 call :check "[0].id" "%FIRST%" "Move first up - still first"
 call :check ".id -join ','" "%ORDER%" "Move first up - order unchanged"
 call :http 200 "Public list after moving" GET "/api/springs?lang=ar" - -
-call :check "[0].id" "%S3%" "Public list - follows the new order"
+call :check ".id.IndexOf('%S3%') -lt $j.id.IndexOf('%S1%') -and $j.id.IndexOf('%S1%') -lt $j.id.IndexOf('%S2%')" "True" "Public list - follows the new order"
 call :http 400 "Move - unknown direction refused" POST "/api/admin/springs/%S3%/move?direction=sideways" admin.txt -
 call :http 400 "Move - missing direction refused" POST "/api/admin/springs/%S3%/move" admin.txt -
 call :http 404 "Move - unknown spring" POST "/api/admin/springs/%Z%/move?direction=up" admin.txt -
