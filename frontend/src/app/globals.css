@@ -1824,13 +1824,19 @@
   .site .places-track {
     scroll-snap-type: x proximity;
   }
-  /* While the row moves (data-scrolling, set by PlacesCarousel), the cards
-     ignore the pointer: no hover zoom, hit test or pointer events for every
-     card that slides under a resting mouse. The row itself still takes the
-     wheel. */
+  /* While the row moves (data-scrolling, set once by PlacesCarousel when it
+     starts and removed once when it stops), the cards ignore the pointer: no
+     hover zoom, hit test or pointer events for every card that slides under a
+     resting mouse. The row itself still takes the wheel. */
   .site .places-track[data-scrolling] .places-card {
     pointer-events: none;
   }
+}
+/* An arrow press scrolls smoothly to an exact card edge with snap off, so the
+   browser cannot re-target the animation to snap points mid-way; snap returns
+   when it stops (already on a card). */
+.site .places-track[data-scrolling="arrow"] {
+  scroll-snap-type: none;
 }
 .site .places-track::-webkit-scrollbar {
   display: none;

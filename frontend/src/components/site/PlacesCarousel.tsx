@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { SiteImage, smallImage } from "@/components/SiteImage";
 import { PLACE_CATEGORIES, type PlaceCategory } from "@/config/places";
@@ -17,11 +17,17 @@ export type PlaceItem = {
 };
 
 type Filter = "all" | PlaceCategory;
+type Ends = { start: boolean; end: boolean };
 
 // Only the first cards of the row load at once (desktop shows 3).
 const EAGER_CARDS = 3;
-// How long after the last scroll event the row counts as still (see below).
-const SCROLL_IDLE_MS = 150;
+// When the row counts as still again (see "Scroll sessions" below). With the
+// scrollend event these only guard against a lost event; without it (older
+// Safari) they are the end signal: a little longer for an arrow, whose smooth
+// scroll must never be cut short.
+const HAS_SCROLLEND = typeof window !== "undefined" && "onscrollend" in window;
+const IDLE_MS = HAS_SCROLLEND ? 1500 : 150;
+const ARROW_IDLE_MS = HAS_SCROLLEND ? 1500 : 300;
 
 const reducedMotion = () =>
   typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -48,7 +54,6 @@ export function PlacesCarousel({ items }: { items: PlaceItem[] }) {
   const t = useTranslations("Discover.places");
   const locale = useLocale();
   const dir = getDirection(locale === "ar" ? "ar" : "en");
-  const rtl = dir === "rtl";
   const uid = useId();
   const trackId = `${uid}-track`;
   const panelId = `${uid}-panel`;
@@ -56,7 +61,13 @@ export function PlacesCarousel({ items }: { items: PlaceItem[] }) {
 
   const [filter, setFilter] = useState<Filter>("all");
   const [openId, setOpenId] = useState<string | null>(null);
-  const [ends, setEnds] = useState({ start: true, end: true });
+  const [ends, setEnds] = useState<Ends>({ start: true, end: true });
+  // What the IntersectionObserver last saw, and whether the row is moving:
+  // the arrows' disabled state is only committed once it stops.
+  const seen = useRef<Ends>({ start: true, end: true });
+  const moving = useRef(false);
+  // The arrows' handler, set up with the row's listeners below.
+  const goRef = useRef<((step: 1 | -1) => void) | null>(null);
   const trackRef = useRef<HTMLUListElement | null>(null);
   const panelRef = useRef<HTMLElement | null>(null);
   const headingRef = useRef<HTMLHeadingElement | null>(null);
@@ -68,10 +79,17 @@ export function PlacesCarousel({ items }: { items: PlaceItem[] }) {
   const shown = filter === "all" ? items : items.filter((i) => i.category === filter);
   const open = openId ? shown.find((i) => i.id === openId) ?? null : null;
 
+  // Commits what the observer saw to the arrows (no render if unchanged).
+  const applyEnds = useCallback(() => {
+    const next = seen.current;
+    setEnds((e) => (e.start === next.start && e.end === next.end ? e : next));
+  }, []);
+
   // Whether the row can scroll further back / forward: an IntersectionObserver
-  // on the first and last card, so nothing runs per scroll event and React
-  // only re-renders when an arrow actually turns on or off. A card counts as
-  // reached when (almost) all of it is inside the row. Works the same in RTL.
+  // on the first and last card, so nothing runs per scroll event. A card counts
+  // as reached when (almost) all of it is inside the row. Works the same in
+  // RTL. While the row moves the result is only noted, and applied when it
+  // stops, so React never re-renders mid-scroll.
   const firstId = shown[0]?.id;
   const lastId = shown[shown.length - 1]?.id;
   useEffect(() => {
@@ -79,53 +97,129 @@ export function PlacesCarousel({ items }: { items: PlaceItem[] }) {
     const first = el?.firstElementChild;
     const last = el?.lastElementChild;
     if (!el || !first || !last) {
-      setEnds((e) => (e.start && e.end ? e : { start: true, end: true }));
+      seen.current = { start: true, end: true };
+      applyEnds();
       return;
     }
     const io = new IntersectionObserver(
       (entries) => {
-        setEnds((e) => {
-          let { start, end } = e;
-          for (const entry of entries) {
-            const reached = entry.intersectionRatio >= 0.98;
-            if (entry.target === first) start = reached;
-            if (entry.target === last) end = reached;
-          }
-          return start === e.start && end === e.end ? e : { start, end };
-        });
+        let { start, end } = seen.current;
+        for (const entry of entries) {
+          const reached = entry.intersectionRatio >= 0.98;
+          if (entry.target === first) start = reached;
+          if (entry.target === last) end = reached;
+        }
+        seen.current = { start, end };
+        if (!moving.current) applyEnds();
       },
       { root: el, threshold: [0, 0.98, 1] },
     );
     io.observe(first);
     if (last !== first) io.observe(last);
     return () => io.disconnect();
-  }, [firstId, lastId]);
+  }, [firstId, lastId, applyEnds]);
 
-  // While the row is moving, the cards ignore the pointer (CSS, see
-  // data-scrolling in globals.css): otherwise every frame a new card slides
-  // under a resting mouse, which costs a hit test, React's pointer events and
-  // the photo's hover zoom starting and stopping. One attribute set at the
-  // start and removed when scrolling stops; no React state.
+  // Scroll sessions. From the first movement until the row is still again it
+  // carries data-scrolling (set once at the start, removed once at the end; no
+  // React state in between):
+  //  - "user" (swipe, trackpad, wheel): the cards ignore the pointer, so no
+  //    hover zoom or hit test runs for each card sliding under a resting mouse;
+  //  - "arrow": the same, and scroll-snap is off (globals.css). The arrows
+  //    scroll smoothly to an exact card edge; with snap on, the browser
+  //    re-targets that animation to snap points while it runs, which made it
+  //    hesitate or jump back. Snap returns at the end, already on a card.
+  // The end is the scrollend event (for an arrow: once at its target), with a
+  // timer as fallback.
   useEffect(() => {
     const el = trackRef.current;
     if (!el) return;
     let timer = 0;
-    const idle = () => {
+    let target: number | null = null; // the arrow's goal, as a distance from the start
+
+    const finish = () => {
+      window.clearTimeout(timer);
       timer = 0;
+      target = null;
+      moving.current = false;
       delete el.dataset.scrolling;
+      applyEnds();
+    };
+    const arm = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(finish, target === null ? IDLE_MS : ARROW_IDLE_MS);
     };
     const onScroll = () => {
-      if (!timer) el.dataset.scrolling = "";
-      else window.clearTimeout(timer);
-      timer = window.setTimeout(idle, SCROLL_IDLE_MS);
+      if (!moving.current) {
+        moving.current = true;
+        el.dataset.scrolling = "user";
+      }
+      arm();
     };
+    const onScrollEnd = () => {
+      // An arrow that was re-targeted is still under way.
+      if (target !== null && Math.abs(Math.abs(el.scrollLeft) - target) > 1) return;
+      finish();
+    };
+
+    // One page forward (1) or back (-1): to the first card of that page,
+    // clamped to the row. A second press during the animation moves on from
+    // the current target (the browser re-targets the smooth scroll), so fast
+    // double presses go exactly two pages, without a stop in between.
+    goRef.current = (step) => {
+      const cards = Array.from(el.children) as HTMLElement[];
+      const max = el.scrollWidth - el.clientWidth;
+      if (cards.length === 0 || max <= 0) return;
+      const style = getComputedStyle(el);
+      const rtl = style.direction === "rtl";
+      const padStart = parseFloat(rtl ? style.paddingRight : style.paddingLeft) || 0;
+      const padding = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+      const gap = parseFloat(style.columnGap) || 0;
+      // Each card's start as a distance from the row's start (scrollLeft is 0
+      // at the start in both directions and negative towards the end in RTL).
+      const pos = Math.abs(el.scrollLeft);
+      const box = el.getBoundingClientRect();
+      const starts = cards.map((li) => {
+        const r = li.getBoundingClientRect();
+        return (rtl ? box.right - padStart - r.right : r.left - box.left - padStart) + pos;
+      });
+      const width = cards[0].getBoundingClientRect().width;
+      const visible = Math.max(1, Math.round((el.clientWidth - padding + gap) / (width + gap)));
+
+      const from = target ?? pos;
+      let index = 0;
+      starts.forEach((x, i) => {
+        if (x <= from + 1) index = i;
+      });
+      const to = Math.min(Math.max(index + step * visible, 0), cards.length - 1);
+      const goal = Math.round(Math.min(Math.max(starts[to], 0), max));
+      if (Math.abs(goal - from) < 1) return;
+
+      // Start loading and decoding that page's photos before it moves in.
+      for (const li of cards.slice(to, to + visible)) {
+        const img = li.querySelector("img");
+        if (!img) continue;
+        if (img.loading === "lazy") img.loading = "eager";
+        img.decode().catch(() => {});
+      }
+
+      target = goal;
+      if (el.dataset.scrolling !== "arrow") el.dataset.scrolling = "arrow";
+      moving.current = true;
+      arm();
+      el.scrollTo({ left: rtl ? -goal : goal, behavior: reducedMotion() ? "instant" : "smooth" });
+    };
+
     el.addEventListener("scroll", onScroll, { passive: true });
+    if (HAS_SCROLLEND) el.addEventListener("scrollend", onScrollEnd);
     return () => {
+      goRef.current = null;
       el.removeEventListener("scroll", onScroll);
+      el.removeEventListener("scrollend", onScrollEnd);
       window.clearTimeout(timer);
+      moving.current = false;
       delete el.dataset.scrolling;
     };
-  }, []);
+  }, [applyEnds]);
 
   // A new tab starts at the beginning of its row.
   useLayoutEffect(() => {
@@ -147,16 +241,7 @@ export function PlacesCarousel({ items }: { items: PlaceItem[] }) {
   }
 
   function page(step: 1 | -1) {
-    const el = trackRef.current;
-    if (!el) return;
-    if ((step === -1 && ends.start) || (step === 1 && ends.end)) return;
-    // One page = the visible cards and the gap after them (scroll-snap then
-    // lands exactly on the next card). "Forward" is to the left in RTL.
-    const style = getComputedStyle(el);
-    const gap = parseFloat(style.columnGap) || 0;
-    const padding = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
-    const amount = (el.clientWidth - padding + gap) * step * (rtl ? -1 : 1);
-    el.scrollBy({ left: amount, behavior: reducedMotion() ? "instant" : "smooth" });
+    goRef.current?.(step);
   }
 
   function cardButton(id: string) {
