@@ -24,5 +24,5 @@ export const MUKHTARS: readonly Mukhtar[] = [
   { startYear: 2004, endYear: 2010, present: false, nameAr: "غانم رشيد ضو", nameEn: "Ghanem Rashid Daou" },
   { startYear: 2010, endYear: 2016, present: false, nameAr: "الشيخ أنور سلمان فياض", nameEn: "Shaykh Anwar Salman Fayyad" },
   { startYear: 2016, endYear: 2025, present: false, nameAr: "كمال جعفر", nameEn: "Kamal Jaafar" },
-  { startYear: 2025, endYear: null, present: true, nameAr: null, nameEn: null },
+  { startYear: 2025, endYear: 2031, present: true, nameAr: "د. ناجي محمد ضو", nameEn: "Dr. Naji Mohamad Daou" },
 ];
