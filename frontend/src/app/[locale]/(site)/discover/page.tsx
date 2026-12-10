@@ -13,7 +13,7 @@ import { isPlaceCategory } from "@/config/places";
 import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
 import { coverUrl, getDiscoverPage, getEntries, getSprings, type SpringDto } from "@/lib/api";
-import { formatYear } from "@/lib/numbers";
+import { formatNumber, formatYear } from "@/lib/numbers";
 import { pageMetadata } from "@/lib/site-meta";
 
 export async function generateMetadata({
@@ -28,7 +28,7 @@ export async function generateMetadata({
 // instant-navigation check that this is intended.
 export const instant = false;
 
-const GLANCE = ["altitude", "beirut", "district", "residents"] as const;
+type GlanceKey = "altitude" | "beirut" | "district" | "residents";
 const STEPS = ["here", "eat", "stay"] as const;
 
 export default async function Page({ params }: PageProps<"/[locale]/discover">) {
@@ -44,6 +44,22 @@ export default async function Page({ params }: PageProps<"/[locale]/discover">) 
   const [header, places] = await Promise.all([getDiscoverPage(locale), getSprings(locale)]);
   const customTitle = header?.title?.trim() || null;
   const intro = header?.intro?.trim() || null;
+  const storyQuote = header?.storyQuote?.trim() || null;
+  const storyText = header?.storyText?.trim() || null;
+
+  // At a glance: each figure in the page's digits with its unit, a dash when
+  // not set. The district is always the same (translated).
+  const figure = (value: number | null | undefined, unit?: "meters" | "km") => {
+    if (value === null || value === undefined) return "—";
+    const n = formatNumber(value, locale);
+    return unit ? t(`glance.${unit}`, { value: n }) : n;
+  };
+  const glance: [GlanceKey, string][] = [
+    ["altitude", figure(header?.altitudeMeters, "meters")],
+    ["beirut", figure(header?.distanceFromBeirutKm, "km")],
+    ["district", t("glance.districtValue")],
+    ["residents", figure(header?.residents)],
+  ];
 
   return (
     <>
@@ -58,39 +74,55 @@ export default async function Page({ params }: PageProps<"/[locale]/discover">) 
         className={intro ? "has-intro" : undefined}
       />
 
-      <section className="section" id="story">
-        <div className="wrap split" style={{ alignItems: "flex-start" }}>
-          <div className="main" style={{ display: "flex", flexDirection: "column", gap: 22 }}>
-            <span className="kicker">{t("story.kicker")}</span>
-            {/* The published history entries, read live, in their order. */}
-            <Suspense fallback={<Loading />}>
-              <Story locale={locale} />
-            </Suspense>
+      {/* The village story (design C): the opening line as a large quote and
+          the story text, then any published history entries; beside it (under
+          it on phones) the figures "at a glance". Without a story the default
+          introduction stands in, so the section never looks unfinished. */}
+      <section className="section" id="story" aria-labelledby="story-kicker story-title">
+        <div className="wrap">
+          <div className="head-row" data-reveal>
+            <div>
+              <span className="kicker" id="story-kicker">
+                {t("story.kicker")}
+              </span>
+              <h2 className="title" id="story-title">
+                {t("story.title")}
+              </h2>
+            </div>
           </div>
-          <div
-            className="side panel"
-            style={{ display: "flex", flexDirection: "column", gap: 18 }}
-            data-reveal
-          >
-            <span className="label ph">{t("glance.label")}</span>
-            {GLANCE.map((key, i) => (
-              <div
-                key={key}
-                className="row"
-                style={{
-                  padding: "14px 0",
-                  gap: 16,
-                  justifyContent: "space-between",
-                  ...(i === GLANCE.length - 1 && { borderBottom: "1px solid #CFC7B9" }),
-                }}
-              >
-                <span>{t(`glance.${key}`)}</span>
-                <span className="ph">{t(`glance.${key}Value`)}</span>
+          <div className="split story" style={{ alignItems: "flex-start" }}>
+            <div className="main story-main">
+              <div className="story-body" data-reveal>
+                {storyQuote || storyText ? (
+                  <>
+                    {storyQuote && <p className="story-quote">{storyQuote}</p>}
+                    {storyText && <p className="lead story-text">{storyText}</p>}
+                  </>
+                ) : (
+                  <p className="story-quote">{t("story.defaultText")}</p>
+                )}
               </div>
-            ))}
-            <Link className="tlink" href="/contact">
-              {t("glance.link")}
-            </Link>
+              {/* The published history entries, read live, in their order. */}
+              <Suspense fallback={null}>
+                <Story locale={locale} />
+              </Suspense>
+            </div>
+            <div className="side panel story-glance" data-reveal>
+              <h3 className="label" id="glance-label">
+                {t("glance.label")}
+              </h3>
+              <dl aria-labelledby="glance-label">
+                {glance.map(([key, value]) => (
+                  <div key={key}>
+                    <dt>{t(`glance.${key}`)}</dt>
+                    <dd>{value}</dd>
+                  </div>
+                ))}
+              </dl>
+              <Link className="tlink" href="/contact">
+                {t("glance.link")}
+              </Link>
+            </div>
           </div>
         </div>
       </section>
@@ -143,15 +175,6 @@ function titleSize(title: string): string | undefined {
   return undefined;
 }
 
-async function Loading() {
-  const t = await getTranslations("Entries");
-  return (
-    <p role="status" className="lead">
-      {t("loading")}
-    </p>
-  );
-}
-
 async function LoadError() {
   const t = await getTranslations("Entries");
   return (
@@ -161,7 +184,7 @@ async function LoadError() {
   );
 }
 
-// null when the API cannot be reached (the section then says so).
+// null when the API cannot be reached.
 async function loadHistory(locale: string) {
   try {
     return await getEntries("history", locale);
@@ -170,12 +193,13 @@ async function loadHistory(locale: string) {
   }
 }
 
-// The village story: the published history entries in their order (year,
-// title, summary, cover if any), each leading to its own page.
+// Under the story text: the published history entries in their order (year,
+// title, summary, cover if any), each leading to its own page. Nothing at all
+// when there are none or the API cannot be reached: the story above already
+// fills the section.
 async function Story({ locale }: { locale: string }) {
   const entries = await loadHistory(locale);
-  if (entries === null) return <LoadError />;
-  if (entries.length === 0) return <Preparing />;
+  if (!entries || entries.length === 0) return null;
 
   return (
     <div className="rows">

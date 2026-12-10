@@ -16,7 +16,11 @@ public class DiscoverPageConfiguration : IEntityTypeConfiguration<DiscoverPage>
 		builder.Property(p => p.TitleEn).HasMaxLength(DiscoverPage.TitleMaxLength);
 		builder.Property(p => p.IntroAr).HasMaxLength(DiscoverPage.IntroMaxLength);
 		builder.Property(p => p.IntroEn).HasMaxLength(DiscoverPage.IntroMaxLength);
+        builder.Property(p => p.StoryQuoteAr).HasMaxLength(DiscoverPage.QuoteMaxLength);
+        builder.Property(p => p.StoryQuoteEn).HasMaxLength(DiscoverPage.QuoteMaxLength);
+        builder.Property(p => p.StoryTextAr).HasMaxLength(DiscoverPage.StoryMaxLength);
+        builder.Property(p => p.StoryTextEn).HasMaxLength(DiscoverPage.StoryMaxLength);
 
-		builder.Property(p => p.Version).IsRowVersion(); // PostgreSQL xmin
+        builder.Property(p => p.Version).IsRowVersion(); // PostgreSQL xmin
 	}
 }

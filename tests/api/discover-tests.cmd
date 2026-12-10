@@ -6,6 +6,9 @@ REM ==================================================================
 REM  Bshatfine - DISCOVER tests only - DEVELOPMENT ONLY (API on :5246)
 REM  Discover header: Admins only, ar/en texts, no Arabic fallback,
 REM  lengths, versions, restored at the end.
+REM  Village story and at a glance: opening line and story text in both
+REM  languages, line breaks kept, empty English = null on /en, limits and
+REM  ranges named in the 400 message, every field restored at the end.
 REM  Springs: Editors and Admins, create, validation, publish/unpublish,
 REM  English fallback, versions, order, photos, 10-photo limit, delete.
 REM  Categories: spring, heritage or other on create and update, empty
@@ -156,6 +159,88 @@ call :check ".detail.Contains('version')" "True" "Missing version - the message 
 call :http 200 "Header - exactly 100 and 1000 characters accepted" PUT "/api/admin/discover-page" admin.txt hdr-max.json
 call :http 200 "Public header en after the longest save" GET "/api/discover-page?lang=en" - -
 call :check ".title" "t" "Longest save - English title saved"
+
+REM ==================================================================
+echo.
+echo === DISCOVER STORY: save and read back ===
+call :http 200 "Public page ar - has the story fields" GET "/api/discover-page?lang=ar" - -
+call :check ".PSObject.Properties.Name -contains 'storyQuote' -and $j.PSObject.Properties.Name -contains 'storyText'" "True" "Public ar - has storyQuote and storyText"
+call :check ".PSObject.Properties.Name -contains 'altitudeMeters' -and $j.PSObject.Properties.Name -contains 'distanceFromBeirutKm' -and $j.PSObject.Properties.Name -contains 'residents'" "True" "Public ar - has the three figures"
+call :getver "/api/admin/discover-page" admin.txt
+> story-put.json echo {"titleAr":"t","titleEn":"t","introAr":"i","introEn":"i","storyQuoteAr":"سطر افتتاحي TESTSTORY","storyQuoteEn":"Opening line TESTSTORY","storyTextAr":"نص الحكاية TESTSTORY\nسطر ثان","storyTextEn":"Story text TESTSTORY\nsecond line","altitudeMeters":455,"distanceFromBeirutKm":38,"residents":1200,"version":%VER%}
+call :http 401 "Story PUT - not logged in" PUT "/api/admin/discover-page" - story-put.json
+call :http 403 "Story PUT - Editor is refused" PUT "/api/admin/discover-page" editor.txt story-put.json
+call :http 200 "Story PUT - test Admin saves the story and figures" PUT "/api/admin/discover-page" admin.txt story-put.json
+call :same ".storyQuoteAr" story-put.json storyQuoteAr "Story save - Arabic opening line"
+call :same ".storyQuoteEn" story-put.json storyQuoteEn "Story save - English opening line"
+call :same ".storyTextAr" story-put.json storyTextAr "Story save - Arabic story text with its line break"
+call :same ".storyTextEn" story-put.json storyTextEn "Story save - English story text with its line break"
+call :check ".altitudeMeters" "455" "Story save - altitude"
+call :check ".distanceFromBeirutKm" "38" "Story save - distance from Beirut"
+call :check ".residents" "1200" "Story save - residents"
+call :same ".titleEn" story-put.json titleEn "Story save - the header fields are saved too"
+call :json ".version"
+set "SV1=%VAL%"
+
+call :http 200 "Admin GET after the story save" GET "/api/admin/discover-page" admin.txt -
+call :same ".storyTextAr" story-put.json storyTextAr "Admin GET - Arabic story text read back"
+call :check ".residents" "1200" "Admin GET - residents read back"
+
+call :http 200 "Public page ar after the story save" GET "/api/discover-page?lang=ar" - -
+call :same ".storyQuote" story-put.json storyQuoteAr "Public ar - Arabic opening line"
+call :same ".storyText" story-put.json storyTextAr "Public ar - Arabic story text"
+call :check ".altitudeMeters" "455" "Public ar - altitude"
+call :check ".distanceFromBeirutKm" "38" "Public ar - distance from Beirut"
+call :check ".residents" "1200" "Public ar - residents"
+call :http 200 "Public page en after the story save" GET "/api/discover-page?lang=en" - -
+call :same ".storyQuote" story-put.json storyQuoteEn "Public en - English opening line"
+call :same ".storyText" story-put.json storyTextEn "Public en - English story text"
+call :check ".storyText.Contains([char]10)" "True" "Public en - the line break is kept"
+call :check ".altitudeMeters" "455" "Public en - same altitude as in Arabic"
+
+> story-noen.json echo {"titleAr":"t","titleEn":"t","introAr":"i","introEn":"i","storyQuoteAr":"سطر افتتاحي TESTSTORY","storyQuoteEn":"","storyTextAr":"نص الحكاية TESTSTORY","storyTextEn":"   ","altitudeMeters":455,"distanceFromBeirutKm":null,"residents":1200,"version":%SV1%}
+call :http 200 "Story PUT - empty English story and no distance" PUT "/api/admin/discover-page" admin.txt story-noen.json
+call :check ".storyQuoteEn" "null" "Empty English opening line - saved as null"
+call :check ".storyTextEn" "null" "Blank English story text - saved as null"
+call :check ".distanceFromBeirutKm" "null" "Empty distance - saved as null"
+call :json ".version"
+set "SV2=%VAL%"
+call :http 200 "Public page en - empty English story" GET "/api/discover-page?lang=en" - -
+call :check ".storyQuote" "null" "Public en - opening line is null, no Arabic fallback"
+call :check ".storyText" "null" "Public en - story text is null, no Arabic fallback"
+call :check ".distanceFromBeirutKm" "null" "Public en - distance is null"
+call :check ".altitudeMeters" "455" "Public en - altitude still shown"
+call :http 200 "Public page ar - Arabic story unchanged" GET "/api/discover-page?lang=ar" - -
+call :same ".storyQuote" story-noen.json storyQuoteAr "Public ar - Arabic opening line still shown"
+call :same ".storyText" story-noen.json storyTextAr "Public ar - Arabic story text still shown"
+
+REM ==================================================================
+echo.
+echo === DISCOVER STORY: limits and ranges ===
+> story-longquote.json echo {"titleAr":"t","titleEn":"t","introAr":"i","introEn":"i","storyQuoteAr":"q","storyQuoteEn":"%A100%%A100%a","storyTextAr":"s","storyTextEn":"s","altitudeMeters":1,"distanceFromBeirutKm":1,"residents":1,"version":%SV2%}
+> story-longtext.json  echo {"titleAr":"t","titleEn":"t","introAr":"i","introEn":"i","storyQuoteAr":"q","storyQuoteEn":"q","storyTextAr":"%A2000%a","storyTextEn":"s","altitudeMeters":1,"distanceFromBeirutKm":1,"residents":1,"version":%SV2%}
+> story-altitude.json  echo {"titleAr":"t","titleEn":"t","introAr":"i","introEn":"i","storyQuoteAr":"q","storyQuoteEn":"q","storyTextAr":"s","storyTextEn":"s","altitudeMeters":3001,"distanceFromBeirutKm":1,"residents":1,"version":%SV2%}
+> story-distance.json  echo {"titleAr":"t","titleEn":"t","introAr":"i","introEn":"i","storyQuoteAr":"q","storyQuoteEn":"q","storyTextAr":"s","storyTextEn":"s","altitudeMeters":1,"distanceFromBeirutKm":-1,"residents":1,"version":%SV2%}
+> story-residents.json echo {"titleAr":"t","titleEn":"t","introAr":"i","introEn":"i","storyQuoteAr":"q","storyQuoteEn":"q","storyTextAr":"s","storyTextEn":"s","altitudeMeters":1,"distanceFromBeirutKm":1,"residents":1000001,"version":%SV2%}
+> story-max.json       echo {"titleAr":"t","titleEn":"t","introAr":"i","introEn":"i","storyQuoteAr":"%A100%%A100%","storyQuoteEn":"q","storyTextAr":"s","storyTextEn":"%A2000%","altitudeMeters":3000,"distanceFromBeirutKm":0,"residents":1000000,"version":%SV2%}
+call :http 400 "Story - opening line of 201 characters refused" PUT "/api/admin/discover-page" admin.txt story-longquote.json
+call :check ".detail.Contains('opening line') -and $j.detail.Contains('200')" "True" "Long opening line - the message names the field and the limit"
+call :http 400 "Story - story text of 2001 characters refused" PUT "/api/admin/discover-page" admin.txt story-longtext.json
+call :check ".detail.Contains('story text') -and $j.detail.Contains('2000')" "True" "Long story text - the message names the field and the limit"
+call :http 400 "Story - altitude 3001 refused" PUT "/api/admin/discover-page" admin.txt story-altitude.json
+call :check ".detail.Contains('altitude')" "True" "Altitude 3001 - the message names the altitude"
+call :http 400 "Story - distance -1 refused" PUT "/api/admin/discover-page" admin.txt story-distance.json
+call :check ".detail.Contains('distance from Beirut')" "True" "Distance -1 - the message names the distance"
+call :http 400 "Story - residents 1000001 refused" PUT "/api/admin/discover-page" admin.txt story-residents.json
+call :check ".detail.Contains('residents')" "True" "Residents 1000001 - the message names the residents"
+call :http 200 "Admin GET after the refused story saves" GET "/api/admin/discover-page" admin.txt -
+call :check ".version" "%SV2%" "Refused story saves - nothing was saved"
+call :same ".storyQuoteAr" story-noen.json storyQuoteAr "Refused story saves - the story is unchanged"
+call :http 200 "Story - exactly 200 and 2000 characters and the range ends accepted" PUT "/api/admin/discover-page" admin.txt story-max.json
+call :check ".altitudeMeters" "3000" "Range ends - altitude 3000 saved"
+call :check ".distanceFromBeirutKm" "0" "Range ends - distance 0 saved"
+call :check ".residents" "1000000" "Range ends - residents 1000000 saved"
+call :check ".storyTextEn.Length" "2000" "Range ends - story text of 2000 characters saved"
 
 REM ==================================================================
 echo.
@@ -505,12 +590,20 @@ if not "%HDR_OK%"=="1" (
 call :getver "/api/admin/discover-page" admin.txt
 set "VPS=%VER%"
 if "%VER%"=="null" set "VPS=$null"
-powershell -NoProfile -Command "$b = Get-Content -Raw -Encoding UTF8 header-before.json | ConvertFrom-Json; $o = [ordered]@{ titleAr = $b.titleAr; titleEn = $b.titleEn; introAr = $b.introAr; introEn = $b.introEn; version = %VPS% }; [IO.File]::WriteAllText((Join-Path (Get-Location) 'header-restore.json'), ($o | ConvertTo-Json -Compress))"
+REM every field: saving replaces them all
+powershell -NoProfile -Command "$b = Get-Content -Raw -Encoding UTF8 header-before.json | ConvertFrom-Json; $o = [ordered]@{ titleAr = $b.titleAr; titleEn = $b.titleEn; introAr = $b.introAr; introEn = $b.introEn; storyQuoteAr = $b.storyQuoteAr; storyQuoteEn = $b.storyQuoteEn; storyTextAr = $b.storyTextAr; storyTextEn = $b.storyTextEn; altitudeMeters = $b.altitudeMeters; distanceFromBeirutKm = $b.distanceFromBeirutKm; residents = $b.residents; version = %VPS% }; [IO.File]::WriteAllText((Join-Path (Get-Location) 'header-restore.json'), ($o | ConvertTo-Json -Compress))"
 call :http 200 "Restore the Discover header" PUT "/api/admin/discover-page" admin.txt header-restore.json
 call :same ".titleAr" header-before.json titleAr "Restore - Arabic title as before"
 call :same ".titleEn" header-before.json titleEn "Restore - English title as before"
 call :same ".introAr" header-before.json introAr "Restore - Arabic intro as before"
 call :same ".introEn" header-before.json introEn "Restore - English intro as before"
+call :same ".storyQuoteAr" header-before.json storyQuoteAr "Restore - Arabic opening line as before"
+call :same ".storyQuoteEn" header-before.json storyQuoteEn "Restore - English opening line as before"
+call :same ".storyTextAr" header-before.json storyTextAr "Restore - Arabic story text as before"
+call :same ".storyTextEn" header-before.json storyTextEn "Restore - English story text as before"
+call :same ".altitudeMeters" header-before.json altitudeMeters "Restore - altitude as before"
+call :same ".distanceFromBeirutKm" header-before.json distanceFromBeirutKm "Restore - distance from Beirut as before"
+call :same ".residents" header-before.json residents "Restore - residents as before"
 if not "%HV0%"=="null" exit /b
 REM before the test the header had never been saved: remove the row again
 docker exec bshatfine-db psql -U bshatfine_user -d bshatfine -q -c "DELETE FROM \"DiscoverPage\" WHERE \"Id\" = 1;" >nul

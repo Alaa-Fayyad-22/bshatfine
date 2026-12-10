@@ -5,7 +5,10 @@ import { useLocale, useTranslations } from "next-intl";
 import { formatDate, formatNumber } from "@/lib/numbers";
 import {
   AdminApiError,
+  DISCOVER_FIGURES,
   DISCOVER_INTRO_MAX,
+  DISCOVER_QUOTE_MAX,
+  DISCOVER_STORY_MAX,
   DISCOVER_TITLE_MAX,
   getAdminDiscoverPage,
   updateDiscoverPage,
@@ -17,23 +20,61 @@ import { ConflictNotice, inputClass, primaryButton } from "./AdminControls";
 import { isRateLimited, ProblemNotice } from "./ProblemNotice";
 
 type Field = keyof DiscoverPageInput;
+type TextField = Exclude<Field, Figure>;
+type Figure = keyof typeof DISCOVER_FIGURES;
+// Every field as typed (a figure too: "" = not set).
 type Values = Record<Field, string>;
 
-const emptyValues: Values = { titleAr: "", titleEn: "", introAr: "", introEn: "" };
+const TEXT_MAX: Record<TextField, number> = {
+  titleAr: DISCOVER_TITLE_MAX,
+  titleEn: DISCOVER_TITLE_MAX,
+  introAr: DISCOVER_INTRO_MAX,
+  introEn: DISCOVER_INTRO_MAX,
+  storyQuoteAr: DISCOVER_QUOTE_MAX,
+  storyQuoteEn: DISCOVER_QUOTE_MAX,
+  storyTextAr: DISCOVER_STORY_MAX,
+  storyTextEn: DISCOVER_STORY_MAX,
+};
+const FIGURES = Object.keys(DISCOVER_FIGURES) as Figure[];
+
+const emptyValues: Values = {
+  titleAr: "",
+  titleEn: "",
+  introAr: "",
+  introEn: "",
+  storyQuoteAr: "",
+  storyQuoteEn: "",
+  storyTextAr: "",
+  storyTextEn: "",
+  altitudeMeters: "",
+  distanceFromBeirutKm: "",
+  residents: "",
+};
 
 function toValues(dto: AdminDiscoverPageDto): Values {
-  return {
-    titleAr: dto.titleAr ?? "",
-    titleEn: dto.titleEn ?? "",
-    introAr: dto.introAr ?? "",
-    introEn: dto.introEn ?? "",
-  };
+  const v = { ...emptyValues };
+  for (const key of Object.keys(TEXT_MAX) as TextField[]) v[key] = dto[key] ?? "";
+  for (const key of FIGURES) v[key] = dto[key] === null ? "" : String(dto[key]);
+  return v;
 }
 
-// The title and introduction at the top of the public Discover page (Admin
-// only). Same flow as the contact details form: the version read with the
-// texts goes back with the save, and a 409 keeps what was typed until the
-// person chooses to load the latest version.
+// A figure as typed: null when empty, the number when it is a whole number in
+// its range, "invalid" otherwise.
+function readFigure(key: Figure, raw: string): number | null | "invalid" {
+  const text = raw.trim();
+  if (text === "") return null;
+  if (!/^\d+$/.test(text)) return "invalid";
+  const n = Number(text);
+  const { min, max } = DISCOVER_FIGURES[key];
+  return n < min || n > max ? "invalid" : n;
+}
+
+// The Discover page's texts and figures (Admin only), in one form with three
+// groups: the header on the photo, the village story, and "at a glance".
+// Saving replaces every field, so every save sends all of them. Same flow as
+// the contact details form: the version read with the texts goes back with the
+// save, and a 409 keeps what was typed until the person chooses to load the
+// latest version.
 export function DiscoverHeaderForm() {
   const t = useTranslations("Admin.discover");
   const tf = useTranslations("Admin.form");
@@ -49,6 +90,7 @@ export function DiscoverHeaderForm() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [rate, setRate] = useState<Problem | null>(null);
+  const [badFigure, setBadFigure] = useState<Figure | null>(null);
   const [conflict, setConflict] = useState(false);
   const [reloading, setReloading] = useState(false);
   const statusRef = useRef<HTMLDivElement | null>(null);
@@ -119,12 +161,27 @@ export function DiscoverHeaderForm() {
 
   async function save() {
     if (!dto || busy || waiting) return;
-    setBusy(true);
     setError(null);
     setRate(null);
     setSuccess(null);
+    // Every field, always: the figures checked here first (the API checks
+    // them too), the texts as typed (the API trims them; empty = not set).
+    const input = { ...values } as Record<Field, string | number | null>;
+    for (const key of FIGURES) {
+      const n = readFigure(key, values[key]);
+      if (n === "invalid") {
+        const { min, max } = DISCOVER_FIGURES[key];
+        setBadFigure(key);
+        setError(t("figureInvalid", { field: t(`figures.${key}`), min: num(min), max: num(max) }));
+        document.getElementById(`${uid}-${key}`)?.focus();
+        return;
+      }
+      input[key] = n;
+    }
+    setBadFigure(null);
+    setBusy(true);
     try {
-      apply(await updateDiscoverPage(values, dto.version));
+      apply(await updateDiscoverPage(input as DiscoverPageInput, dto.version));
       setSuccess(t("headerSavedOk"));
       setStatusFocus((n) => n + 1);
     } catch (e) {
@@ -170,10 +227,10 @@ export function DiscoverHeaderForm() {
     );
   }
 
-  const field = (name: Field, label: string, multiline: boolean) => {
+  const field = (name: TextField, multiline: boolean) => {
     const id = `${uid}-${name}`;
     const ar = name.endsWith("Ar");
-    const max = multiline ? DISCOVER_INTRO_MAX : DISCOVER_TITLE_MAX;
+    const max = TEXT_MAX[name];
     const props = {
       id,
       value: values[name],
@@ -188,10 +245,10 @@ export function DiscoverHeaderForm() {
     return (
       <div>
         <label htmlFor={id} className="block font-medium">
-          {label}
+          {t(`fields.${name}`)}
         </label>
         {multiline ? (
-          <textarea {...props} rows={5} className={`${inputClass} leading-relaxed`} />
+          <textarea {...props} rows={name.startsWith("storyText") ? 8 : 5} className={`${inputClass} leading-relaxed`} />
         ) : (
           <input {...props} type="text" autoComplete="off" className={inputClass} />
         )}
@@ -201,6 +258,47 @@ export function DiscoverHeaderForm() {
       </div>
     );
   };
+
+  const figure = (name: Figure) => {
+    const id = `${uid}-${name}`;
+    const { min, max } = DISCOVER_FIGURES[name];
+    return (
+      <div key={name}>
+        <label htmlFor={id} className="block font-medium">
+          {t(`figures.${name}`)}
+        </label>
+        <div className="flex items-center gap-2">
+          <input
+            id={id}
+            type="number"
+            inputMode="numeric"
+            dir="ltr"
+            min={min}
+            max={max}
+            step={1}
+            readOnly={busy}
+            value={values[name]}
+            aria-invalid={badFigure === name || undefined}
+            aria-describedby={`${id}-unit ${id}-hint`}
+            onChange={(e) => {
+              const value = e.target.value;
+              setValues((v) => ({ ...v, [name]: value }));
+              if (badFigure === name) setBadFigure(null);
+            }}
+            className={`${inputClass} max-w-48`}
+          />
+          <span id={`${id}-unit`} className="text-ink/80">
+            {t(`units.${name}`)}
+          </span>
+        </div>
+        <p id={`${id}-hint`} className="mt-1 text-sm text-ink/70">
+          {t("figureHint", { min: num(min), max: num(max) })}
+        </p>
+      </div>
+    );
+  };
+
+  const group = "mt-8 border-t border-line pt-6 first:mt-0 first:border-t-0 first:pt-0";
 
   return (
     <section aria-labelledby={`${uid}-title`} className="mt-8 border-t border-line pt-6">
@@ -218,12 +316,33 @@ export function DiscoverHeaderForm() {
         noValidate
         className="mt-6"
       >
-        <div className="grid gap-6 md:grid-cols-2">
-          {field("titleAr", t("titleAr"), false)}
-          {field("titleEn", t("titleEn"), false)}
-          {field("introAr", t("introAr"), true)}
-          {field("introEn", t("introEn"), true)}
-        </div>
+        <fieldset className={group}>
+          <legend className="text-lg font-bold">{t("groupHeader")}</legend>
+          <p className="mt-1 max-w-prose text-sm text-ink/70">{t("groupHeaderHint")}</p>
+          <div className="mt-4 grid gap-6 md:grid-cols-2">
+            {field("titleAr", false)}
+            {field("titleEn", false)}
+            {field("introAr", true)}
+            {field("introEn", true)}
+          </div>
+        </fieldset>
+
+        <fieldset className={group}>
+          <legend className="text-lg font-bold">{t("groupStory")}</legend>
+          <p className="mt-1 max-w-prose text-sm text-ink/70">{t("groupStoryHint")}</p>
+          <div className="mt-4 grid gap-6 md:grid-cols-2">
+            {field("storyQuoteAr", false)}
+            {field("storyQuoteEn", false)}
+            {field("storyTextAr", true)}
+            {field("storyTextEn", true)}
+          </div>
+        </fieldset>
+
+        <fieldset className={group}>
+          <legend className="text-lg font-bold">{t("groupGlance")}</legend>
+          <p className="mt-1 max-w-prose text-sm text-ink/70">{t("groupGlanceHint")}</p>
+          <div className="mt-4 grid gap-6 md:grid-cols-3">{FIGURES.map(figure)}</div>
+        </fieldset>
 
         <div className="mt-6">
           <div ref={statusRef} tabIndex={-1} aria-live="polite" role="status" className="outline-none empty:hidden">

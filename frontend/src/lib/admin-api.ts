@@ -582,23 +582,40 @@ export async function deleteCouncilMember(id: string): Promise<void> {
   await request<void>(`/council/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
-// ---------- Discover page header (Admin only) ----------
-// Empty = not set: the public page then shows its default text. No language
-// falls back to the other (an empty English title shows the default title).
+// ---------- Discover page texts and figures (Admin only) ----------
+// The header, the village story and "at a glance". Empty = not set: the public
+// page then shows its default text, or a dash for a figure. No language falls
+// back to the other (an empty English title shows the default title).
+// Saving REPLACES every field: always send all of them.
 export type AdminDiscoverPageDto = {
   titleAr: string | null;
   titleEn: string | null;
   introAr: string | null;
   introEn: string | null;
+  storyQuoteAr: string | null;
+  storyQuoteEn: string | null;
+  storyTextAr: string | null;
+  storyTextEn: string | null;
+  altitudeMeters: number | null;
+  distanceFromBeirutKm: number | null;
+  residents: number | null;
   updatedAt: string | null;
   // null until the very first save.
   version: number | null;
 };
 
-export type DiscoverPageInput = Pick<AdminDiscoverPageDto, "titleAr" | "titleEn" | "introAr" | "introEn">;
+export type DiscoverPageInput = Omit<AdminDiscoverPageDto, "updatedAt" | "version">;
 
 export const DISCOVER_TITLE_MAX = 100;
 export const DISCOVER_INTRO_MAX = 1000;
+export const DISCOVER_QUOTE_MAX = 200;
+export const DISCOVER_STORY_MAX = 2000;
+// The figures' allowed ranges (whole numbers).
+export const DISCOVER_FIGURES = {
+  altitudeMeters: { min: 0, max: 3000 },
+  distanceFromBeirutKm: { min: 0, max: 500 },
+  residents: { min: 0, max: 1_000_000 },
+} as const;
 
 export const getAdminDiscoverPage = (): Promise<AdminDiscoverPageDto> => request("/discover-page");
 

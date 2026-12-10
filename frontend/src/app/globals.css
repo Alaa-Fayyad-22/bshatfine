@@ -1743,6 +1743,76 @@
   }
 }
 
+/* Discover page "The village story" (design C): the opening line as a large
+   serif quote with a thin pine rule on its reading-start side, the story text
+   under it (line breaks kept), then any history entries; beside it (under it
+   on phones, where .split wraps) "At a glance": label on one side, value on
+   the other in pine serif, rows separated by dotted lines. */
+.site .story-main {
+  display: flex;
+  flex-direction: column;
+  gap: 48px;
+}
+.site .story-body {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+.site .story-quote {
+  margin: 0;
+  padding-inline-start: 24px;
+  border-inline-start: 2px solid var(--pine);
+  font-family: var(--serif);
+  font-size: 34px;
+  line-height: 1.35;
+  color: var(--ink);
+  white-space: pre-line;
+  overflow-wrap: break-word;
+}
+.site .story-text {
+  white-space: pre-line;
+  overflow-wrap: break-word;
+}
+.site .story-glance {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.site .story-glance h3 {
+  margin: 0;
+  color: var(--clay);
+}
+.site .story-glance dl {
+  margin: 0;
+}
+.site .story-glance dl > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+}
+.site .story-glance dl > div + div {
+  border-top: 1px dotted #b9b0a1;
+}
+.site .story-glance dt,
+.site .story-glance dd {
+  margin: 0;
+}
+.site .story-glance dd {
+  font-family: var(--serif);
+  font-size: 22px;
+  line-height: 1.2;
+  color: var(--pine);
+  text-align: end;
+}
+@media (max-width: 599px) {
+  .site .story-quote {
+    padding-inline-start: 18px;
+    font-size: 26px;
+  }
+}
+
 /* Discover page "Places to see" (components/site/PlacesCarousel): category
    tabs and previous/next buttons, one row of cards that scrolls natively with
    scroll-snap (3 cards from 1024px, 2 on tablets, 1 and the edge of the next

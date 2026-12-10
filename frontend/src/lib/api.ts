@@ -403,9 +403,20 @@ export async function noticeExists(locale: string, id: string): Promise<boolean 
 // and no places, and that answer is kept for 30 seconds only.
 export const DISCOVER_CACHE_TAG = "discover";
 
-// null = not set (the page shows its default text). In the requested language
-// only: an empty English title is null, never the Arabic one.
-export type DiscoverPageDto = { title: string | null; intro: string | null };
+// null = not set (the page shows its default text, or a dash for a figure).
+// Texts in the requested language only: an empty English title is null, never
+// the Arabic one. The figures are the same in both languages.
+export type DiscoverPageDto = {
+  title: string | null;
+  intro: string | null;
+  // The village story: its opening line and text (line breaks kept).
+  storyQuote: string | null;
+  storyText: string | null;
+  // At a glance.
+  altitudeMeters: number | null;
+  distanceFromBeirutKm: number | null;
+  residents: number | null;
+};
 
 export type SpringPhotoDto = { id: string; url: string };
 

@@ -79,6 +79,12 @@ namespace Bshatfine.Infrastructure.Migrations
                     b.Property<int>("Id")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("AltitudeMeters")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("DistanceFromBeirutKm")
+                        .HasColumnType("integer");
+
                     b.Property<string>("IntroAr")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
@@ -86,6 +92,25 @@ namespace Bshatfine.Infrastructure.Migrations
                     b.Property<string>("IntroEn")
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
+
+                    b.Property<int?>("Residents")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("StoryQuoteAr")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("StoryQuoteEn")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("StoryTextAr")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<string>("StoryTextEn")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
 
                     b.Property<string>("TitleAr")
                         .HasMaxLength(100)

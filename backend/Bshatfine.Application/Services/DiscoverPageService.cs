@@ -18,9 +18,13 @@ public class DiscoverPageService(IDiscoverPageRepository repository, IAuditLogge
         var page = await repository.GetReadOnlyAsync(ct) ?? DiscoverPage.CreateEmpty();
 
         // Requested language only: an empty English title must not show the Arabic one
-        return language == Language.Ar
-            ? new DiscoverPageDto(page.TitleAr, page.IntroAr)
-            : new DiscoverPageDto(page.TitleEn, page.IntroEn);
+        var ar = language == Language.Ar;
+        return new DiscoverPageDto(
+            ar ? page.TitleAr : page.TitleEn,
+            ar ? page.IntroAr : page.IntroEn,
+            ar ? page.StoryQuoteAr : page.StoryQuoteEn,
+            ar ? page.StoryTextAr : page.StoryTextEn,
+            page.AltitudeMeters, page.DistanceFromBeirutKm, page.Residents);
     }
 
     public async Task<AdminDiscoverPageDto> GetForAdminAsync(CancellationToken ct)
@@ -48,7 +52,10 @@ public class DiscoverPageService(IDiscoverPageRepository repository, IAuditLogge
 
         page.Update(new DiscoverPageValues(
             request.TitleAr, request.TitleEn,
-            request.IntroAr, request.IntroEn));
+            request.IntroAr, request.IntroEn,
+            request.StoryQuoteAr, request.StoryQuoteEn,
+            request.StoryTextAr, request.StoryTextEn,
+            request.AltitudeMeters, request.DistanceFromBeirutKm, request.Residents));
 
         await repository.SaveChangesAsync(ct);
         await audit.LogAsync(new AuditEvent(AuditActions.DiscoverPageUpdated, "DiscoverPage", "discover"), ct);
@@ -57,6 +64,8 @@ public class DiscoverPageService(IDiscoverPageRepository repository, IAuditLogge
     }
 
     private static AdminDiscoverPageDto ToAdminDto(DiscoverPage p, bool exists) =>
-        new(p.TitleAr, p.TitleEn, p.IntroAr, p.IntroEn,
-            p.UpdatedAt, exists ? p.Version : null);
+    new(p.TitleAr, p.TitleEn, p.IntroAr, p.IntroEn,
+        p.StoryQuoteAr, p.StoryQuoteEn, p.StoryTextAr, p.StoryTextEn,
+        p.AltitudeMeters, p.DistanceFromBeirutKm, p.Residents,
+        p.UpdatedAt, exists ? p.Version : null);
 }
