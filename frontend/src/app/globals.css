@@ -2080,6 +2080,225 @@
   }
 }
 
+/* Municipality page "Mukhtars of Bshatfine" (components/site/MukhtarTimeline):
+   the list of mukhtars, and a sticky panel with the year and name of the one
+   crossing the middle of the screen. From 768px: two columns, the list on the
+   reading-start side. On phones the panel is a one-row band under the header.
+   The panel's sizes are fixed, so nothing moves when its text changes. */
+.site .mukhtars {
+  /* Where the panel sticks: on wide screens the header scrolls away with the
+     hero; up to 900px it stays, as a 64px bar (see .site-header). */
+  --mukhtars-top: 48px;
+}
+.site .mukhtars-year {
+  font-family: var(--serif);
+  font-variant-numeric: lining-nums;
+  color: var(--pine-dark);
+  line-height: 1;
+  white-space: nowrap;
+}
+.site .mukhtars-name {
+  font-family: var(--serif);
+  color: var(--ink);
+}
+.site .mukhtars-bar {
+  display: block;
+  height: 2px;
+  background: #cfc7b9;
+}
+.site .mukhtars-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--pine-dark);
+  transform: scaleX(var(--progress));
+  transform-origin: left;
+  transition: transform 200ms var(--ease-soft);
+}
+.site .mukhtars-bar > span:dir(rtl) {
+  transform-origin: right;
+}
+.site .mukhtars-now[data-motion="fwd"] {
+  animation: mukhtars-fwd 200ms var(--ease-soft);
+}
+.site .mukhtars-now[data-motion="back"] {
+  animation: mukhtars-back 200ms var(--ease-soft);
+}
+@keyframes mukhtars-fwd {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@keyframes mukhtars-back {
+  from {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+
+.site .mukhtars-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* Padding, not margins or gaps: the items touch, so one is always active. */
+.site .mukhtars-list > li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 26px 0;
+  padding-inline-start: 32px;
+  margin-inline-start: 6px; /* room for the marker */
+  border-inline-start: 1px solid #cfc7b9;
+  /* The "Current mukhtar" link brings its entry to the middle, where it is active. */
+  scroll-margin-top: calc(50vh - 56px);
+}
+.site .mukhtars-list > li::before {
+  content: "";
+  position: absolute;
+  top: calc(50% - 6px);
+  inset-inline-start: -6.5px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--pine-dark);
+  transform: scale(0);
+  transition: transform 200ms var(--ease-soft);
+}
+.site .mukhtars-list > li[data-active]::before {
+  transform: none;
+}
+.site .mukhtars-list > li > span {
+  opacity: 0.65; /* dimmed, still above 4.5:1 */
+  transition: opacity 200ms ease-out;
+}
+.site .mukhtars-list > li[data-active] > span {
+  opacity: 1;
+}
+.site .mukhtars-list .p {
+  font-size: 16px;
+  font-weight: 500;
+}
+.site .mukhtars-list > li[data-active] .p {
+  color: var(--pine-dark);
+}
+.site .mukhtars-list .n {
+  font-family: var(--serif);
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.site .mukhtars-note {
+  margin: 48px 0 0;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+  line-height: 1.75;
+  color: var(--muted);
+}
+
+@media (min-width: 768px) {
+  .site .mukhtars {
+    display: grid;
+    grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+    column-gap: 64px;
+  }
+  .site .mukhtars-panel {
+    grid-area: 1 / 2;
+    align-self: start;
+    position: sticky;
+    top: var(--mukhtars-top);
+  }
+  .site .mukhtars-list {
+    grid-area: 1 / 1;
+  }
+  .site .mukhtars-year {
+    display: block;
+    font-size: clamp(88px, 12vw, 168px);
+  }
+  .site .mukhtars-year small {
+    margin-inline-start: 12px;
+    font-size: 24px;
+  }
+  /* Two lines high, whatever the name, so the bar under it never moves. */
+  .site .mukhtars-name {
+    display: block;
+    margin-top: 16px;
+    min-height: 2.6em;
+    font-size: 34px;
+    line-height: 1.3;
+  }
+  .site .mukhtars-bar {
+    margin-top: 20px;
+  }
+}
+@media (min-width: 768px) and (max-width: 900px) {
+  .site .mukhtars {
+    --mukhtars-top: 88px;
+    column-gap: 40px;
+  }
+}
+@media (max-width: 767px) {
+  .site .mukhtars {
+    --mukhtars-top: 64px;
+  }
+  .site .mukhtars-panel {
+    position: sticky;
+    top: var(--mukhtars-top);
+    z-index: 10; /* over the list, under the header (20) */
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    height: 64px;
+    background: var(--paper);
+    /* The band's colour and line reach both screen edges as shadows (clipped to
+       their own height), which never make the page scroll sideways. */
+    box-shadow: 0 0 0 100vmax var(--paper);
+    clip-path: inset(0 -100vmax);
+  }
+  .site .mukhtars-now {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    flex: 1;
+    min-width: 0;
+  }
+  .site .mukhtars-year {
+    font-size: 36px;
+  }
+  .site .mukhtars-year small {
+    margin-inline-start: 6px;
+    font-size: 15px;
+  }
+  .site .mukhtars-name {
+    flex: 1;
+    min-width: 0;
+    font-size: 18px;
+    line-height: 1.3; /* a long name takes two lines, inside the band's height */
+  }
+  .site .mukhtars-bar {
+    flex: none;
+    width: 64px;
+  }
+  .site .mukhtars-list > li {
+    padding-inline-start: 24px;
+  }
+  .site .mukhtars-list .n {
+    font-size: 26px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .site .mukhtars-now[data-motion] {
+    animation: none;
+  }
+  .site .mukhtars-bar > span,
+  .site .mukhtars-list > li::before,
+  .site .mukhtars-list > li > span {
+    transition: none;
+  }
+}
+
 /* Phone/tablet menu: a bottom sheet (components/layout/MenuSheet), opened by
    the header's Menu button below 901px. It is rendered into <body>, outside
    .site, so everything it needs is set here. Above the header (20), the urgent

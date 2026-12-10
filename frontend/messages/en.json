@@ -340,6 +340,14 @@
       "loading": "Loading council members",
       "error": "We could not load the council members right now. Please try again shortly."
     },
+    "mukhtars": {
+      "kicker": "Mukhtars of",
+      "title": "Bshatfine",
+      "current": "Current mukhtar: <a>{name}</a>",
+      "toBeConfirmed": "To be confirmed",
+      "today": "today",
+      "note": "Before the post of Shaykh al-Solh was abolished in 1928, it was held in Bshatfine by Shaykh Hassan Rafeh Fayyad (1865), then Shaykh Mohammad Hassan Fayyad (1874–1912), then Salim Rafeh Fayyad (1919–1927)."
+    },
     "projects": {
       "kicker": "Our",
       "title": "projects",

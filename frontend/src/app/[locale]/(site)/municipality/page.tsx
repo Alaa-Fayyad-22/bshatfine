@@ -7,6 +7,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Preparing } from "@/components/Preparing";
 import { Filters } from "@/components/site/Filters";
 import { Hero } from "@/components/site/Hero";
+import { MukhtarTimeline, type MukhtarItem } from "@/components/site/MukhtarTimeline";
 import { photoSrc } from "@/components/site/Photo";
 import { directionOf, LanguageNote } from "@/components/LanguageNote";
 import {
@@ -15,6 +16,7 @@ import {
   STATUS_CLASS,
   type ProjectStatus,
 } from "@/config/entries";
+import { MUKHTARS } from "@/config/mukhtars";
 import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
 import {
@@ -114,6 +116,8 @@ export default async function Page({ params }: PageProps<"/[locale]/municipality
         </div>
       </section>
 
+      <Mukhtars locale={locale} />
+
       <section className="section" id="projects">
         <div className="wrap">
           {/* The published projects, read live. The filter buttons come with
@@ -157,6 +161,53 @@ export default async function Page({ params }: PageProps<"/[locale]/municipality
         </div>
       </section>
     </>
+  );
+}
+
+// The mukhtars over the years (src/config/mukhtars.ts) as a timeline. The note
+// under it is about an older, separate post, so it is not part of the list.
+async function Mukhtars({ locale }: { locale: string }) {
+  const t = await getTranslations("Municipality.mukhtars");
+  const currentId = "current-mukhtar";
+
+  const items = MUKHTARS.map((m): MukhtarItem => {
+    const year = formatYear(m.startYear, locale);
+    const since = m.present ? `– ${t("today")}` : null;
+    return {
+      year,
+      since,
+      period: since ? `${year} ${since}` : m.endYear === null ? year : `${year}–${formatYear(m.endYear, locale)}`,
+      name: (locale === "ar" ? m.nameAr : m.nameEn) ?? t("toBeConfirmed"),
+      id: m.present ? currentId : undefined,
+    };
+  });
+  const current = items.find((item) => item.id === currentId);
+
+  return (
+    <section className="section" aria-labelledby="mukhtars-kicker mukhtars-title">
+      <div className="wrap">
+        <div className="head-row" data-reveal>
+          <div>
+            <span className="kicker" id="mukhtars-kicker">
+              {t("kicker")}
+            </span>
+            <h2 className="title" id="mukhtars-title">
+              {t("title")}
+            </h2>
+          </div>
+          {current && (
+            <p className="lead">
+              {t.rich("current", {
+                name: current.name,
+                a: (chunks) => <a href={`#${currentId}`}>{chunks}</a>,
+              })}
+            </p>
+          )}
+        </div>
+        <MukhtarTimeline items={items} />
+        <p className="mukhtars-note">{t("note")}</p>
+      </div>
+    </section>
   );
 }
 
