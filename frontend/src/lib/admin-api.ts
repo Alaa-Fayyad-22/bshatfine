@@ -109,7 +109,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new AdminApiError(res.status, detail, res.status === 429 ? readRetryAfter(res) : null);
   }
 
-  // A successful change to the Discover page (header or springs): ask the
+  // A successful change to the Discover page (header, springs or entries): ask the
   // server to expire its cached copy, so visitors see it at once.
   const method = (init?.method ?? "GET").toUpperCase();
   if (method !== "GET" && DISCOVER_PATH.test(path)) refreshPublicDiscover();
@@ -119,9 +119,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return res.json();
 }
 
-// Header saves and every spring change (create, update, publish, unpublish,
+// Header saves, every entry change (the page lists the history) and every
+// spring change (create, update, publish, unpublish,
 // move, delete, photo add / remove / move).
-const DISCOVER_PATH = /^\/(discover-page|springs)(\/|\?|$)/;
+const DISCOVER_PATH = /^\/(discover-page|springs|entries)(\/|\?|$)/;
 
 // Fire and forget: the change itself has already succeeded. If this fails,
 // nothing is shown to the person (the public page still catches up within

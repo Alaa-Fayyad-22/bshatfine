@@ -1,19 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { SiteImage, smallImage } from "@/components/SiteImage";
 import { PLACE_CATEGORIES, type PlaceCategory } from "@/config/places";
+import { Link } from "@/i18n/navigation";
 import { getDirection } from "@/i18n/routing";
-import { NewsGallery } from "./NewsGallery";
 
 export type PlaceItem = {
   id: string;
   category: PlaceCategory;
   name: string;
-  description: string;
-  // Full-quality same-origin /api/files/... paths, in display order (checked).
-  photos: string[];
+  // The first photo: a same-origin /api/files/... path (checked), or null.
+  photo: string | null;
 };
 
 type Filter = "all" | PlaceCategory;
@@ -45,22 +44,17 @@ function Chevron() {
 
 // "Places to see" on the Discover page: category tabs, one horizontal row of
 // cards (native scrolling with scroll-snap, so swipes and trackpads just work)
-// with previous/next buttons that move one page of cards, and under the row a
-// detail panel for the card that was pressed (its photos in the NewsGallery
-// slider, then its name and description). The panel's photos only load once it
-// is opened. Everything follows the reading direction: in Arabic "next" is on
-// the left and the row scrolls to the left.
+// with previous/next buttons that move one page of cards. Each card links to
+// its place's own page (/discover/places/<id>). Everything follows the reading
+// direction: in Arabic "next" is on the left and the row scrolls to the left.
 export function PlacesCarousel({ items }: { items: PlaceItem[] }) {
   const t = useTranslations("Discover.places");
   const locale = useLocale();
   const dir = getDirection(locale === "ar" ? "ar" : "en");
   const uid = useId();
   const trackId = `${uid}-track`;
-  const panelId = `${uid}-panel`;
-  const headingId = `${uid}-heading`;
 
   const [filter, setFilter] = useState<Filter>("all");
-  const [openId, setOpenId] = useState<string | null>(null);
   const [ends, setEnds] = useState<Ends>({ start: true, end: true });
   // What the IntersectionObserver last saw, and whether the row is moving:
   // the arrows' disabled state is only committed once it stops.
@@ -69,15 +63,10 @@ export function PlacesCarousel({ items }: { items: PlaceItem[] }) {
   // The arrows' handler, set up with the row's listeners below.
   const goRef = useRef<((step: 1 | -1) => void) | null>(null);
   const trackRef = useRef<HTMLUListElement | null>(null);
-  const panelRef = useRef<HTMLElement | null>(null);
-  const headingRef = useRef<HTMLHeadingElement | null>(null);
-  // Set when the panel is opened (not on close), so the effect below moves to it.
-  const focusPanel = useRef(false);
 
   const present = new Set(items.map((i) => i.category));
   const tabs: Filter[] = ["all", ...PLACE_CATEGORIES.filter((c) => present.has(c))];
   const shown = filter === "all" ? items : items.filter((i) => i.category === filter);
-  const open = openId ? shown.find((i) => i.id === openId) ?? null : null;
 
   // Commits what the observer saw to the arrows (no render if unchanged).
   const applyEnds = useCallback(() => {
@@ -226,51 +215,17 @@ export function PlacesCarousel({ items }: { items: PlaceItem[] }) {
     trackRef.current?.scrollTo({ left: 0, behavior: "instant" });
   }, [filter]);
 
-  // On open: bring the panel into view and move focus to its heading.
-  useEffect(() => {
-    if (!openId || !focusPanel.current) return;
-    focusPanel.current = false;
-    panelRef.current?.scrollIntoView({ behavior: reducedMotion() ? "instant" : "smooth", block: "start" });
-    headingRef.current?.focus({ preventScroll: true });
-  }, [openId]);
-
   function chooseTab(key: Filter) {
     if (key === filter) return;
     setFilter(key);
-    setOpenId(null);
   }
 
   function page(step: 1 | -1) {
     goRef.current?.(step);
   }
 
-  function cardButton(id: string) {
-    return trackRef.current?.querySelector<HTMLButtonElement>(`[data-place="${CSS.escape(id)}"]`) ?? null;
-  }
-
-  function toggle(id: string) {
-    if (openId === id) {
-      setOpenId(null);
-      return;
-    }
-    focusPanel.current = true;
-    setOpenId(id);
-  }
-
-  function close() {
-    const id = openId;
-    setOpenId(null);
-    if (id) cardButton(id)?.focus();
-  }
-
-  function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
-    if (e.key !== "Escape" || !openId) return;
-    e.preventDefault();
-    close();
-  }
-
   return (
-    <div className="places" dir={dir} onKeyDown={onKeyDown}>
+    <div className="places" dir={dir}>
       <div className="places-bar">
         <div className="filters" role="group" aria-label={t("filtersLabel")}>
           {tabs.map((key) => (
@@ -305,19 +260,10 @@ export function PlacesCarousel({ items }: { items: PlaceItem[] }) {
 
       <ul ref={trackRef} id={trackId} className="places-track" aria-label={t("listLabel")}>
         {shown.map((item, i) => {
-          const thumb = item.photos[0];
-          const selected = item.id === openId;
+          const thumb = item.photo;
           return (
             <li key={item.id} className="places-item">
-              <button
-                type="button"
-                className="places-card"
-                data-place={item.id}
-                data-cat={item.category}
-                aria-expanded={selected}
-                aria-controls={panelId}
-                onClick={() => toggle(item.id)}
-              >
+              <Link className="places-card" href={`/discover/places/${item.id}`} data-cat={item.category}>
                 <span className="places-photo">
                   {thumb ? (
                     // Decorative: the name is right under it.
@@ -337,48 +283,12 @@ export function PlacesCarousel({ items }: { items: PlaceItem[] }) {
                 <span className="t" dir="auto">
                   {item.name}
                 </span>
-              </button>
+              </Link>
             </li>
           );
         })}
       </ul>
 
-      <div id={panelId} className="places-slot">
-        {open && (
-          <section
-            ref={panelRef}
-            key={open.id}
-            className="places-panel"
-            aria-labelledby={headingId}
-          >
-            <button type="button" className="places-close" aria-label={t("close")} onClick={close}>
-              <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                strokeWidth="2.2" strokeLinecap="round">
-                <path d="M6 6l12 12M18 6L6 18" />
-              </svg>
-            </button>
-            {open.photos.length > 0 && (
-              <NewsGallery
-                photos={open.photos}
-                title={open.name}
-                label={t("photosLabel", { name: open.name })}
-                sizes="(min-width: 1260px) 1180px, 100vw"
-                // Mounted only once the panel is open, so loading the current
-                // photo and its neighbours at once costs nothing before that.
-                loading="eager"
-              />
-            )}
-            <div className="places-text">
-              <h3 ref={headingRef} id={headingId} className="places-name" tabIndex={-1} dir="auto">
-                {open.name}
-              </h3>
-              <p className="lead places-description" dir="auto">
-                {open.description}
-              </p>
-            </div>
-          </section>
-        )}
-      </div>
     </div>
   );
 }

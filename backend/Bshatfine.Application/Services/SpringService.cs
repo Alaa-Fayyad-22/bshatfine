@@ -29,6 +29,14 @@ public class SpringService(
         return springs.Select(s => s.ToDto(language, storage)).ToList();
     }
 
+    // Public: one published place, or null (= 404) if it doesn't exist or isn't published
+    public async Task<SpringDto?> GetPublishedByIdAsync(Guid id, string lang, CancellationToken ct)
+    {
+        var language = EnumParsing.ParseName<Language>(lang, "language");
+        var spring = await repository.GetPublishedByIdAsync(id, ct);
+        return spring?.ToDto(language, storage);
+    }
+
     public async Task<List<AdminSpringDto>> GetAllForAdminAsync(CancellationToken ct)
     {
         var springs = await repository.GetAllAsync(ct);
@@ -91,7 +99,7 @@ public class SpringService(
     }
 
     // Swaps places with the spring directly above ("up") or below ("down")
-    public async Task<AdminSpringDto?> MoveAsync(Guid id, string direction, CancellationToken ct)
+    public async Task<AdminSpringDto?> MoveAsync(Guid id, string? direction, CancellationToken ct)
     {
         var step = ParseDirection(direction);
 
@@ -209,7 +217,7 @@ public class SpringService(
         return spring.ToAdminDto(storage);
     }
 
-    public async Task<AdminSpringDto?> MovePhotoAsync(Guid id, Guid photoId, string direction, CancellationToken ct)
+    public async Task<AdminSpringDto?> MovePhotoAsync(Guid id, Guid photoId, string? direction, CancellationToken ct)
     {
         var step = ParseDirection(direction);
 
@@ -232,7 +240,7 @@ public class SpringService(
 
     // ---------- Helpers ----------
 
-    private static int ParseDirection(string direction) => direction?.ToLowerInvariant() switch
+    private static int ParseDirection(string? direction) => direction?.ToLowerInvariant() switch
     {
         "up" => -1,
         "down" => 1,

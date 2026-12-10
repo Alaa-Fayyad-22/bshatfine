@@ -1816,8 +1816,7 @@
 /* Discover page "Places to see" (components/site/PlacesCarousel): category
    tabs and previous/next buttons, one row of cards that scrolls natively with
    scroll-snap (3 cards from 1024px, 2 on tablets, 1 and the edge of the next
-   on phones), and the detail panel of the pressed card under the row. Rows
-   and arrows follow the reading direction. Every size is fixed before any
+   on phones), each a link to its place's page. Rows and arrows follow the reading direction. Every size is fixed before any
    photo arrives, so nothing moves while they load. */
 .site .places-bar {
   display: flex;
@@ -1934,14 +1933,7 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
+  text-decoration: none;
 }
 .site .places-card:focus-visible {
   outline: 2px solid var(--pine);
@@ -1967,21 +1959,6 @@
     linear-gradient(200deg, transparent 64%, rgb(28 31 29 / 0.08) 64.2%),
     var(--line);
 }
-/* The selected card: a pine frame on its photo and a pine name. The frame
-   only exists on that one card (not an empty layer on every card). */
-.site .places-card[aria-expanded="true"] .places-photo::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border: 5px solid var(--pine);
-  pointer-events: none;
-  animation: places-frame 0.2s;
-}
-@keyframes places-frame {
-  from {
-    border-color: transparent;
-  }
-}
 .site .places-card .label {
   color: var(--clay);
 }
@@ -1993,91 +1970,67 @@
   color: var(--ink);
   overflow-wrap: anywhere;
 }
-.site .places-card[aria-expanded="true"] .t {
-  color: var(--pine);
-  text-decoration: underline;
-  text-decoration-thickness: 2px;
-  text-underline-offset: 6px;
-}
 @media (hover: hover) and (pointer: fine) {
   .site .places-card:hover .places-photo img {
     transform: scale(1.03);
   }
 }
 
-/* The detail panel, under the row. */
-.site .places-panel {
-  position: relative;
-  margin-top: 40px;
-  padding: 68px 24px 32px;
-  background: var(--paper);
-  scroll-margin-top: 24px;
-}
-@media (max-width: 900px) {
-  .site .places-panel {
-    scroll-margin-top: 84px; /* under the sticky header */
-  }
-}
-@media (max-width: 599px) {
-  .site .places-panel {
-    padding: 64px 16px 24px;
-  }
-}
-.site .places-close {
-  position: absolute;
-  top: 12px;
-  inset-inline-end: 12px;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 1px solid #cfc7b9;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--ink);
-  cursor: pointer;
-}
-.site .places-close:hover {
-  background: var(--stone);
-}
-.site .places-close:focus-visible {
-  outline: 2px solid var(--pine);
-  outline-offset: 2px;
-}
-.site .places-text {
-  max-width: 760px;
-  margin-top: 28px;
-}
-.site .places-name {
-  margin: 0 0 14px;
-  font-family: var(--serif);
-  font-weight: 500;
-  font-size: 40px;
-  line-height: 1.1;
-  overflow-wrap: anywhere;
-  outline: none;
-}
-.site .places-description {
-  margin: 0;
-  white-space: pre-line;
-  overflow-wrap: break-word;
-}
-@media (max-width: 599px) {
-  .site .places-name {
-    font-size: 30px;
-  }
-}
 @media (prefers-reduced-motion: reduce) {
   .site .places-photo img {
     transition: none;
   }
-  .site .places-card[aria-expanded="true"] .places-photo::after {
-    animation: none;
-  }
   .site .places-card:hover .places-photo img {
     transform: none;
   }
+}
+
+/* The page of one place (discover/places/[id]): a wide gallery, then the text
+   and the links in a reading column. */
+.site .place-gallery {
+  max-width: 1080px;
+  margin-bottom: 44px;
+}
+.site .place-body {
+  max-width: 760px;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+.site .place-text {
+  white-space: pre-line;
+  overflow-wrap: break-word;
+}
+.site .place-nav {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  padding-top: 26px;
+  border-top: 1px solid var(--line);
+}
+.site .place-nav a {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  text-decoration: none;
+}
+/* Always on the reading-end side, also alone (the first place). */
+.site .place-nav a.next {
+  grid-column: 2;
+  align-items: flex-end;
+  text-align: end;
+}
+.site .place-nav .label {
+  color: var(--pine);
+}
+.site .place-nav .t {
+  max-width: 100%;
+  font-family: var(--serif);
+  font-size: 22px;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
 }
 
 /* Municipality page "Mukhtars of Bshatfine" (components/site/MukhtarTimeline):

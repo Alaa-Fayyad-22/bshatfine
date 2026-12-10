@@ -26,6 +26,7 @@ export const navItems: readonly NavItem[] = [
 // Pages that exist but are not in the header:
 //  - /entries/<id>: one history entry, project, place or service, linked from
 //    its section (its crumb leads back there);
+//  - /discover/places/<id>: one place to see, linked from the Discover page;
 //  - /history, /council, /tourism and /achievements: permanent redirects to
 //    /discover, /municipality, /discover#places and /municipality#projects
 //    (see next.config.ts);

@@ -25,6 +25,12 @@ public class SpringRepository(AppDbContext db) : ISpringRepository
             .OrderBy(s => s.DisplayOrder).ThenBy(s => s.Id)
             .ToListAsync(ct);
 
+    public Task<Spring?> GetPublishedByIdAsync(Guid id, CancellationToken ct) =>
+    db.Springs
+        .AsNoTracking()
+        .Include(s => s.Photos)
+        .FirstOrDefaultAsync(s => s.Id == id && s.IsPublished, ct);
+
     public Task<Spring?> GetByIdAsync(Guid id, CancellationToken ct) =>
         db.Springs
             .Include(s => s.Photos)

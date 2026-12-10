@@ -29,16 +29,18 @@ function Chevron() {
 // Only the current photo and its two neighbours are in the page: the current
 // one loads eagerly, the neighbours load eagerly too but stay hidden, so the
 // next click is instant; the others are not loaded until they become a
-// neighbour. None is high priority: that is the hero photo above (the LCP).
+// neighbour. None is high priority by default: that is the hero photo above
+// (the LCP).
 //
-// Also used in the detail panel of the Discover page's "Places to see"
-// (PlacesCarousel): there `label` names the place and `sizes` fits the panel.
+// Also used on the page of a place to see (discover/places/[id]): there `label`
+// names the place, `sizes` fits the wider frame and `highPriority` is on.
 export function NewsGallery({
   photos,
   title,
   label,
   sizes = "(min-width: 860px) 760px, 100vw",
   loading = "eager",
+  highPriority = false,
 }: {
   // Same-origin /api/files/... paths, in display order (already checked).
   photos: string[];
@@ -49,6 +51,8 @@ export function NewsGallery({
   // "eager": every mounted photo (the news article). "first-eager": only the
   // first photo, the others lazy. "lazy": all lazy.
   loading?: "eager" | "first-eager" | "lazy";
+  // Fetch the first photo with high priority.
+  highPriority?: boolean;
 }) {
   const t = useTranslations("News.gallery");
   const locale = useLocale();
@@ -127,9 +131,8 @@ export function NewsGallery({
                 alt={many ? t("alt", { n, total: of, title }) : title}
                 fill
                 sizes={sizes}
-                // Never high priority: the hero photo above it is the page's
-                // one high-priority image (its LCP).
                 loading={loading === "eager" || (loading === "first-eager" && i === 0) ? "eager" : "lazy"}
+                fetchPriority={highPriority && i === 0 ? "high" : undefined}
               />
             </div>
           );

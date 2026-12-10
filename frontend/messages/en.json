@@ -16,7 +16,8 @@
       "entry": "{title} · Bshatfine",
       "event": "{title} · Bshatfine",
       "notices": "Notices · Bshatfine",
-      "notice": "{title} · Bshatfine"
+      "notice": "{title} · Bshatfine",
+      "place": "{title} · Bshatfine"
     }
   },
   "Nav": {
@@ -308,8 +309,13 @@
       "listLabel": "Places to see",
       "previous": "Previous places",
       "next": "Next places",
-      "close": "Close",
       "photosLabel": "Photos of {name}"
+    },
+    "place": {
+      "navLabel": "More places",
+      "previous": "Previous place",
+      "next": "Next place",
+      "back": "Back to Places to see"
     },
     "before": {
       "kicker": "Before",

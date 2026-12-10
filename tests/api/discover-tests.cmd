@@ -13,6 +13,8 @@ REM  Springs: Editors and Admins, create, validation, publish/unpublish,
 REM  English fallback, versions, order, photos, 10-photo limit, delete.
 REM  Categories: spring, heritage or other on create and update, empty
 REM  = spring on create and unchanged on update, unknown refused, public.
+REM  One place: the public page of a single published place in both languages;
+REM  unpublished, unknown or deleted = 404, unknown language = 400.
 REM  Uses ONLY the local test accounts. Never touches the real Admin account.
 REM  Run it on its own, not right after api-tests.cmd (login rate limit).
 REM  Every test spring has TESTSPRING in its Arabic name; leftovers from
@@ -496,6 +498,34 @@ call :check ".Where({ $_.id -eq '%S1%' })[0].photos[0].url" "%P2URL%" "Public - 
 
 REM ==================================================================
 echo.
+echo === SPRINGS: one published place ===
+call :http 200 "One place - Arabic" GET "/api/springs/%S1%?lang=ar" - -
+call :check ".id" "%S1%" "One place ar - right place"
+call :same ".name" s1.json nameAr "One place ar - Arabic name"
+call :same ".description" s1.json descriptionAr "One place ar - Arabic description"
+call :check ".category" "spring" "One place ar - category"
+call :check ".photos.Count" "2" "One place ar - 2 photos"
+call :check ".photos[0].url" "%P2URL%" "One place ar - first photo in order"
+call :check ".photos[1].url" "%P1URL%" "One place ar - second photo in order"
+call :http 200 "One place - English" GET "/api/springs/%S1%?lang=en" - -
+call :same ".name" s1.json nameEn "One place en - English name"
+call :same ".description" s1.json descriptionEn "One place en - English description"
+call :check ".photos.Count" "2" "One place en - 2 photos"
+call :check ".photos[0].url" "%P2URL%" "One place en - same first photo"
+call :check ".photos[1].url" "%P1URL%" "One place en - same second photo"
+call :http 200 "One place - English page of a place without English" GET "/api/springs/%S3%?lang=en" - -
+call :same ".name" s3.json nameAr "One place en - falls back to the Arabic name"
+call :http 404 "One place - unknown id gives 404" GET "/api/springs/%Z%?lang=ar" - -
+call :http 400 "One place - unknown language refused" GET "/api/springs/%S1%?lang=xx" - -
+call :http 200 "One place - unpublish it" POST "/api/admin/springs/%S1%/unpublish" admin.txt -
+call :http 404 "One place - unpublished gives 404 in Arabic" GET "/api/springs/%S1%?lang=ar" - -
+call :http 404 "One place - unpublished gives 404 in English" GET "/api/springs/%S1%?lang=en" - -
+call :http 404 "One place - unpublished gives 404 to a logged-in Admin too" GET "/api/springs/%S1%?lang=ar" admin.txt -
+call :http 200 "One place - publish it again" POST "/api/admin/springs/%S1%/publish" admin.txt -
+call :http 200 "One place - public again" GET "/api/springs/%S1%?lang=ar" - -
+
+REM ==================================================================
+echo.
 echo === SPRING PHOTOS: remove ===
 call :http 401 "Remove photo - not logged in" DELETE "%SP%/%P2%" - -
 call :http 200 "Remove photo 2" DELETE "%SP%/%P2%" editor.txt -
@@ -534,6 +564,7 @@ call :http 200 "Admin list after delete" GET "/api/admin/springs" admin.txt -
 call :has "%S1%" 0 "Delete - spring 1 gone from the admin list"
 call :http 200 "Public list after delete" GET "/api/springs?lang=ar" - -
 call :has "%S1%" 0 "Delete - spring 1 gone from the public list"
+call :http 404 "One place - deleted gives 404" GET "/api/springs/%S1%?lang=ar" - -
 call :http 204 "Delete spring 2 - Editor is allowed" DELETE "/api/admin/springs/%S2%" editor.txt -
 call :http 204 "Delete spring 3" DELETE "/api/admin/springs/%S3%" admin.txt -
 

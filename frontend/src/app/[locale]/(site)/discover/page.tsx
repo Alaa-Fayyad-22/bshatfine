@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { SiteImage, smallImage } from "@/components/SiteImage";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
 import { hasLocale } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { directionOf, LanguageNote } from "@/components/LanguageNote";
@@ -12,7 +11,7 @@ import { PlacesCarousel, type PlaceItem } from "@/components/site/PlacesCarousel
 import { isPlaceCategory } from "@/config/places";
 import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
-import { coverUrl, getDiscoverPage, getEntries, getSprings, type SpringDto } from "@/lib/api";
+import { coverUrl, getDiscoverPage, getHistory, getSprings, type EntrySummaryDto, type SpringDto } from "@/lib/api";
 import { formatNumber, formatYear } from "@/lib/numbers";
 import { pageMetadata } from "@/lib/site-meta";
 
@@ -22,8 +21,8 @@ export async function generateMetadata({
   return pageMetadata((await params).locale, "discover");
 }
 
-// This page blocks on purpose (see Page below): the header texts and the
-// places to see are read (cached) before it renders, so they are in the first
+// This page blocks on purpose (see Page below): the header texts, the
+// history entries and the places to see are read (cached) before it renders, so they are in the first
 // HTML and nothing below them moves when they arrive. Tell the dev-time
 // instant-navigation check that this is intended.
 export const instant = false;
@@ -37,11 +36,15 @@ export default async function Page({ params }: PageProps<"/[locale]/discover">) 
   setRequestLocale(locale);
   const t = await getTranslations("Discover");
   const tn = await getTranslations("Nav");
-  // Both cached (part of the prerendered page, so "Places to see" is in the
+  // All cached (part of the prerendered page, so "Places to see" is in the
   // first HTML and nothing moves when it arrives) and never throwing: without
   // the API the hero keeps its default title and the places say they could
   // not be loaded.
-  const [header, places] = await Promise.all([getDiscoverPage(locale), getSprings(locale)]);
+  const [header, history, places] = await Promise.all([
+    getDiscoverPage(locale),
+    getHistory(locale),
+    getSprings(locale),
+  ]);
   const customTitle = header?.title?.trim() || null;
   const intro = header?.intro?.trim() || null;
   const storyQuote = header?.storyQuote?.trim() || null;
@@ -102,10 +105,8 @@ export default async function Page({ params }: PageProps<"/[locale]/discover">) 
                   <p className="story-quote">{t("story.defaultText")}</p>
                 )}
               </div>
-              {/* The published history entries, read live, in their order. */}
-              <Suspense fallback={null}>
-                <Story locale={locale} />
-              </Suspense>
+              {/* The published history entries, in their order. */}
+              <Story entries={history} locale={locale} />
             </div>
             <div className="side panel story-glance" data-reveal>
               <h3 className="label" id="glance-label">
@@ -184,21 +185,11 @@ async function LoadError() {
   );
 }
 
-// null when the API cannot be reached.
-async function loadHistory(locale: string) {
-  try {
-    return await getEntries("history", locale);
-  } catch {
-    return null;
-  }
-}
-
 // Under the story text: the published history entries in their order (year,
 // title, summary, cover if any), each leading to its own page. Nothing at all
 // when there are none or the API cannot be reached: the story above already
 // fills the section.
-async function Story({ locale }: { locale: string }) {
-  const entries = await loadHistory(locale);
+function Story({ entries, locale }: { entries: EntrySummaryDto[] | null; locale: string }) {
   if (!entries || entries.length === 0) return null;
 
   return (
@@ -236,15 +227,14 @@ async function Story({ locale }: { locale: string }) {
 }
 
 // The published places to see (the springs API holds them all), in their
-// order, as PlacesCarousel items: only usable photo paths, and an unknown
+// order, as PlacesCarousel items: the first usable photo path, and an unknown
 // category shown as a spring (what the API stores when none is given).
 function toItem(p: SpringDto): PlaceItem {
   return {
     id: p.id,
     category: isPlaceCategory(p.category) ? p.category : "spring",
     name: p.name,
-    description: p.description,
-    photos: p.photos.map((ph) => coverUrl(ph.url)).filter((url): url is string => url !== null),
+    photo: p.photos.map((ph) => coverUrl(ph.url)).find((url) => url !== null) ?? null,
   };
 }
 

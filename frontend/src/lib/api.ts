@@ -2,6 +2,7 @@ import { cacheLife, cacheTag } from "next/cache";
 import { ENTRY_ID, type EntryKind } from "@/config/entries";
 import { EVENT_ID } from "@/config/events";
 import { NOTICE_ID } from "@/config/notices";
+import { PLACE_ID } from "@/config/places";
 import { API_INTERNAL_URL, upstreamHeaders } from "./api-upstream";
 
 export type NewsDto = {
@@ -389,8 +390,8 @@ export async function noticeExists(locale: string, id: string): Promise<boolean 
   }
 }
 
-// ---------- Discover page: header texts and places to see ----------
-// Like the urgent banner (getUrgentNotices), both are part of the prerendered
+// ---------- Discover page: header texts, history and places to see ----------
+// Like the urgent banner (getUrgentNotices), all are part of the prerendered
 // page: streamed in after the first paint they would push everything below
 // them down. The springs API holds every "place to see" (springs, heritage
 // sites, other sites), each with its category.
@@ -450,6 +451,21 @@ export async function getDiscoverPage(locale: string): Promise<DiscoverPageDto |
   }
 }
 
+// The history entries of the Discover page. They sit above "Places to see", so
+// streamed in late they would push a link to /discover#places off its target.
+export async function getHistory(locale: string): Promise<EntrySummaryDto[] | null> {
+  "use cache";
+  cacheTag(DISCOVER_CACHE_TAG);
+  try {
+    const entries = await getEntries("history", locale);
+    cacheLife({ stale: 30, revalidate: 60, expire: 3600 });
+    return entries;
+  } catch {
+    cacheLife({ stale: 30, revalidate: 30, expire: 3600 });
+    return null;
+  }
+}
+
 export async function getSprings(locale: string): Promise<SpringDto[] | null> {
   "use cache";
   cacheTag(DISCOVER_CACHE_TAG);
@@ -464,6 +480,40 @@ export async function getSprings(locale: string): Promise<SpringDto[] | null> {
     return Array.isArray(springs) ? (springs as SpringDto[]) : [];
   } catch {
     cacheLife({ stale: 30, revalidate: 30, expire: 3600 });
+    return null;
+  }
+}
+
+// One place to see, for its own page. null when it is missing or unpublished
+// (404); other failures throw (and are not cached). Same tag and lifetime as the
+// list. The proxy checks existence live first (placeExists).
+export async function getSpring(locale: string, id: string): Promise<SpringDto | null> {
+  "use cache";
+  cacheTag(DISCOVER_CACHE_TAG);
+  cacheLife({ stale: 30, revalidate: 60, expire: 3600 });
+
+  if (!PLACE_ID.test(id)) return null;
+  const res = await fetch(`${API_URL}/api/springs/${encodeURIComponent(id)}?lang=${locale}`, {
+    headers: upstreamHeaders(),
+    signal: AbortSignal.timeout(5000),
+  });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`Failed to load place: ${res.status}`);
+  return res.json();
+}
+
+// Live existence check for the proxy (same contract as newsExists below).
+export async function placeExists(locale: string, id: string): Promise<boolean | null> {
+  if (!PLACE_ID.test(id)) return false;
+  try {
+    const res = await fetch(`${API_URL}/api/springs/${encodeURIComponent(id)}?lang=${locale}`, {
+      headers: upstreamHeaders(),
+      cache: "no-store",
+      signal: AbortSignal.timeout(3000),
+    });
+    if (res.status === 404) return false;
+    return res.ok ? true : null;
+  } catch {
     return null;
   }
 }

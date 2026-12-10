@@ -2,12 +2,12 @@ import type { MetadataRoute } from "next";
 import { cacheLife } from "next/cache";
 import { routing, type Locale } from "@/i18n/routing";
 import { ENTRY_KINDS } from "@/config/entries";
-import { getEntries, getNews, getPastEvents, getUpcomingEvents } from "@/lib/api";
+import { getEntries, getNews, getPastEvents, getSprings, getUpcomingEvents } from "@/lib/api";
 import { siteUrl } from "@/lib/site-url";
 
 // /sitemap.xml (robots.ts points here). Every public page in both languages,
-// each with its ar/en alternates, plus the published news, entries and events
-// read from the API. robots.ts disallows /admin and /api, so neither is listed.
+// each with its ar/en alternates, plus the published news, entries, events
+// and places to see read from the API. robots.ts disallows /admin and /api, so neither is listed.
 //
 // The API data is cached (cacheLife "hours": refreshed about once an hour). If
 // the API cannot be reached, the static pages are still returned and that
@@ -54,7 +54,7 @@ async function apiItems(): Promise<Item[]> {
     }
   };
 
-  const [news, entries, events] = await Promise.all([
+  const [news, entries, events, places] = await Promise.all([
     part(async () =>
       (await allPages((page) => getNews(lang, page, PAGE_SIZE))).map((n) => ({
         path: `/news/${encodeURIComponent(n.slug)}`,
@@ -76,12 +76,17 @@ async function apiItems(): Promise<Item[]> {
       const ids = new Set([...upcoming, ...past].map((e) => e.id));
       return [...ids].map((id) => ({ path: `/events/${id}` }));
     }),
+    part(async () => {
+      const places = await getSprings(lang);
+      if (places === null) throw new Error("Failed to load places"); // it never throws itself
+      return places.map((p) => ({ path: `/discover/places/${p.id}` }));
+    }),
   ]);
 
   // The public lists of entries and events carry no date, so only news has a lastModified.
   if (complete) cacheLife("hours");
   else cacheLife("minutes");
-  return [...news, ...entries, ...events];
+  return [...news, ...entries, ...events, ...places];
 }
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {

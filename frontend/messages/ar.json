@@ -16,7 +16,8 @@
       "entry": "{title} · بشتفين",
       "event": "{title} · بشتفين",
       "notices": "الإعلانات · بشتفين",
-      "notice": "{title} · بشتفين"
+      "notice": "{title} · بشتفين",
+      "place": "{title} · بشتفين"
     }
   },
   "Nav": {
@@ -308,8 +309,13 @@
       "listLabel": "أماكن تستحق الزيارة",
       "previous": "الأماكن السابقة",
       "next": "الأماكن التالية",
-      "close": "إغلاق",
       "photosLabel": "صور {name}"
+    },
+    "place": {
+      "navLabel": "التنقّل بين الأماكن",
+      "previous": "المكان السابق",
+      "next": "المكان التالي",
+      "back": "العودة إلى الأماكن"
     },
     "before": {
       "kicker": "قبل",
