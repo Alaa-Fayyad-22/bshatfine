@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { SiteImage, smallImage } from "@/components/SiteImage";
 import { PLACE_CATEGORIES, type PlaceCategory } from "@/config/places";
@@ -20,6 +20,8 @@ type Filter = "all" | PlaceCategory;
 
 // Only the first cards of the row load at once (desktop shows 3).
 const EAGER_CARDS = 3;
+// How long after the last scroll event the row counts as still (see below).
+const SCROLL_IDLE_MS = 150;
 
 const reducedMotion = () =>
   typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -66,43 +68,69 @@ export function PlacesCarousel({ items }: { items: PlaceItem[] }) {
   const shown = filter === "all" ? items : items.filter((i) => i.category === filter);
   const open = openId ? shown.find((i) => i.id === openId) ?? null : null;
 
-  // Whether the row can scroll further back / forward. scrollLeft is 0 at the
-  // start in both directions and negative towards the end in RTL.
-  const measure = useCallback(() => {
+  // Whether the row can scroll further back / forward: an IntersectionObserver
+  // on the first and last card, so nothing runs per scroll event and React
+  // only re-renders when an arrow actually turns on or off. A card counts as
+  // reached when (almost) all of it is inside the row. Works the same in RTL.
+  const firstId = shown[0]?.id;
+  const lastId = shown[shown.length - 1]?.id;
+  useEffect(() => {
     const el = trackRef.current;
-    if (!el) return;
-    const pos = Math.abs(el.scrollLeft);
-    const max = el.scrollWidth - el.clientWidth;
-    const next = { start: pos <= 1, end: pos >= max - 1 };
-    setEnds((e) => (e.start === next.start && e.end === next.end ? e : next));
-  }, []);
+    const first = el?.firstElementChild;
+    const last = el?.lastElementChild;
+    if (!el || !first || !last) {
+      setEnds((e) => (e.start && e.end ? e : { start: true, end: true }));
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        setEnds((e) => {
+          let { start, end } = e;
+          for (const entry of entries) {
+            const reached = entry.intersectionRatio >= 0.98;
+            if (entry.target === first) start = reached;
+            if (entry.target === last) end = reached;
+          }
+          return start === e.start && end === e.end ? e : { start, end };
+        });
+      },
+      { root: el, threshold: [0, 0.98, 1] },
+    );
+    io.observe(first);
+    if (last !== first) io.observe(last);
+    return () => io.disconnect();
+  }, [firstId, lastId]);
 
+  // While the row is moving, the cards ignore the pointer (CSS, see
+  // data-scrolling in globals.css): otherwise every frame a new card slides
+  // under a resting mouse, which costs a hit test, React's pointer events and
+  // the photo's hover zoom starting and stopping. One attribute set at the
+  // start and removed when scrolling stops; no React state.
   useEffect(() => {
     const el = trackRef.current;
     if (!el) return;
-    let frame = 0;
+    let timer = 0;
+    const idle = () => {
+      timer = 0;
+      delete el.dataset.scrolling;
+    };
     const onScroll = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(measure);
+      if (!timer) el.dataset.scrolling = "";
+      else window.clearTimeout(timer);
+      timer = window.setTimeout(idle, SCROLL_IDLE_MS);
     };
     el.addEventListener("scroll", onScroll, { passive: true });
-    const resize = new ResizeObserver(onScroll);
-    resize.observe(el);
-    measure();
     return () => {
-      cancelAnimationFrame(frame);
       el.removeEventListener("scroll", onScroll);
-      resize.disconnect();
+      window.clearTimeout(timer);
+      delete el.dataset.scrolling;
     };
-  }, [measure]);
+  }, []);
 
   // A new tab starts at the beginning of its row.
   useLayoutEffect(() => {
-    const el = trackRef.current;
-    if (!el) return;
-    el.scrollTo({ left: 0, behavior: "instant" });
-    measure();
-  }, [filter, measure]);
+    trackRef.current?.scrollTo({ left: 0, behavior: "instant" });
+  }, [filter]);
 
   // On open: bring the panel into view and move focus to its heading.
   useEffect(() => {
@@ -214,6 +242,7 @@ export function PlacesCarousel({ items }: { items: PlaceItem[] }) {
                       fill
                       sizes="(min-width: 1024px) 400px, (min-width: 600px) 50vw, 85vw"
                       loading={i < EAGER_CARDS ? "eager" : "lazy"}
+                      decoding="async"
                     />
                   ) : (
                     <span className="places-nophoto" aria-hidden />

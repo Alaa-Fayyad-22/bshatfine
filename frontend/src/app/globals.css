@@ -1800,7 +1800,13 @@
 }
 
 /* The row. No scrollbar (the arrows, swipes, trackpads and Tab move it); the
-   4px padding keeps the cards' focus ring inside the scrolling box. */
+   4px padding keeps the cards' focus ring inside the scrolling box. Snap is
+   mandatory for fingers (a swipe always ends on a card) and proximity for a
+   mouse or trackpad, where mandatory snapping fights the trackpad's own
+   momentum; the arrows move exactly one page, so they still land on a card.
+   A vertical mouse wheel over the row scrolls the page as usual; horizontal
+   trackpad swipes and shift+wheel scroll the row (all native, no wheel
+   handler). */
 .site .places-track {
   --places-gap: 24px;
   display: flex;
@@ -1813,6 +1819,18 @@
   scroll-snap-type: x mandatory;
   scroll-padding-inline: 4px;
   scrollbar-width: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .site .places-track {
+    scroll-snap-type: x proximity;
+  }
+  /* While the row moves (data-scrolling, set by PlacesCarousel), the cards
+     ignore the pointer: no hover zoom, hit test or pointer events for every
+     card that slides under a resting mouse. The row itself still takes the
+     wheel. */
+  .site .places-track[data-scrolling] .places-card {
+    pointer-events: none;
+  }
 }
 .site .places-track::-webkit-scrollbar {
   display: none;
@@ -1873,17 +1891,20 @@
     linear-gradient(200deg, transparent 64%, rgb(28 31 29 / 0.08) 64.2%),
     var(--line);
 }
-/* The selected card: a pine frame on its photo and a pine name. */
-.site .places-photo::after {
+/* The selected card: a pine frame on its photo and a pine name. The frame
+   only exists on that one card (not an empty layer on every card). */
+.site .places-card[aria-expanded="true"] .places-photo::after {
   content: "";
   position: absolute;
   inset: 0;
-  box-shadow: inset 0 0 0 0 var(--pine);
-  transition: box-shadow 0.2s;
+  border: 5px solid var(--pine);
   pointer-events: none;
+  animation: places-frame 0.2s;
 }
-.site .places-card[aria-expanded="true"] .places-photo::after {
-  box-shadow: inset 0 0 0 5px var(--pine);
+@keyframes places-frame {
+  from {
+    border-color: transparent;
+  }
 }
 .site .places-card .label {
   color: var(--clay);
@@ -1972,9 +1993,11 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .site .places-photo img,
-  .site .places-photo::after {
+  .site .places-photo img {
     transition: none;
+  }
+  .site .places-card[aria-expanded="true"] .places-photo::after {
+    animation: none;
   }
   .site .places-card:hover .places-photo img {
     transform: none;
