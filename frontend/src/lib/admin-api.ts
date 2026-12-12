@@ -6,7 +6,7 @@ import type { EntryKind, EntryLanguage } from "@/config/entries";
 import type { EventLanguage } from "@/config/events";
 import type { NoticeLanguage } from "@/config/notices";
 import { reportAuthFailure } from "./auth-api";
-import { refreshDiscoverPage } from "./discover-revalidate";
+import { refreshPublicPage } from "./public-revalidate";
 import { readRetryAfter } from "./rate-limit";
 
 export const NEWS_STATUSES = ["Draft", "Published", "Archived"] as const;
@@ -109,30 +109,39 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new AdminApiError(res.status, detail, res.status === 429 ? readRetryAfter(res) : null);
   }
 
-  // A successful change to the Discover page (header, springs or entries): ask the
-  // server to expire its cached copy, so visitors see it at once.
+  // A successful change to a cached part of the public site: ask the server to
+  // expire its copy, so visitors see it at once.
   const method = (init?.method ?? "GET").toUpperCase();
-  if (method !== "GET" && DISCOVER_PATH.test(path)) refreshPublicDiscover();
+  if (method !== "GET") {
+    for (const [pattern, tag] of CACHED_PATHS) if (pattern.test(path)) refreshPublic(tag);
+  }
 
   // 204 (delete) has no body.
   if (res.status === 204) return undefined as T;
   return res.json();
 }
 
-// Header saves, every entry change (the page lists the history) and every
-// spring change (create, update, publish, unpublish,
-// move, delete, photo add / remove / move).
-const DISCOVER_PATH = /^\/(discover-page|springs|entries)(\/|\?|$)/;
+// Which admin changes expire which cached public data (the tags of ./api):
+//  - "discover": header saves, every entry change (the page lists the
+//    history) and every spring change (create, update, publish, unpublish,
+//    move, delete, photo add / remove / move);
+//  - "municipality": every council term change (start-new-term included) and
+//    every council member change (add, edit, activate, deactivate, order,
+//    photo, delete), because the term in office shows the council members.
+const CACHED_PATHS: readonly [RegExp, "discover" | "municipality"][] = [
+  [/^\/(discover-page|springs|entries)(\/|\?|$)/, "discover"],
+  [/^\/(council-terms|council)(\/|\?|$)/, "municipality"],
+];
 
 // Fire and forget: the change itself has already succeeded. If this fails,
 // nothing is shown to the person (the public page still catches up within
 // about a minute on its own); it is only logged.
-function refreshPublicDiscover() {
-  refreshDiscoverPage().then(
+function refreshPublic(tag: "discover" | "municipality") {
+  refreshPublicPage(tag).then(
     (result) => {
-      if (result !== "refreshed") console.warn(`Discover page cache not refreshed: ${result}`);
+      if (result !== "refreshed") console.warn(`Public "${tag}" cache not refreshed: ${result}`);
     },
-    (e) => console.warn("Discover page cache not refreshed:", e),
+    (e) => console.warn(`Public "${tag}" cache not refreshed:`, e),
   );
 }
 
@@ -712,6 +721,110 @@ export const moveSpringPhoto = (id: string, photoId: string, direction: "up" | "
     `/springs/${encodeURIComponent(id)}/photos/${encodeURIComponent(photoId)}/move?direction=${direction}`,
     { method: "POST" },
   );
+
+// ---------- Municipal history: council terms (Admins and Editors) ----------
+// One period of the municipality: an elected council, or a committee that ran
+// alongside one. Saving sends the WHOLE lists: an item left out is deleted,
+// the order is the list's order (the first achievement is the highlight).
+export type CouncilTermAchievementDto = { textAr: string; textEn: string | null };
+export type CouncilTermMemberDto = {
+  nameAr: string;
+  nameEn: string | null;
+  roleAr: string | null;
+  roleEn: string | null;
+};
+
+export type AdminCouncilTermDto = {
+  id: string;
+  startYear: number;
+  // null = still in office ("today").
+  endYear: number | null;
+  isCommittee: boolean;
+  presidentAr: string;
+  presidentEn: string | null;
+  noteAr: string | null;
+  noteEn: string | null;
+  isPublished: boolean;
+  createdAt: string;
+  updatedAt: string | null;
+  // Changes after every successful change; sent back with a PUT.
+  version: number;
+  achievements: CouncilTermAchievementDto[];
+  members: CouncilTermMemberDto[];
+};
+
+// Empty texts may be sent as "": the API stores them as null.
+export type CouncilTermInput = {
+  startYear: number | null;
+  endYear: number | null;
+  isCommittee: boolean;
+  presidentAr: string;
+  presidentEn: string;
+  noteAr: string;
+  noteEn: string;
+  achievements: { textAr: string; textEn: string }[];
+  members: { nameAr: string; nameEn: string; roleAr: string; roleEn: string }[];
+};
+
+export const COUNCIL_TERM_LIMITS = {
+  president: 150,
+  note: 500,
+  achievement: 300,
+  achievements: 30,
+  memberName: 150,
+  memberRole: 100,
+  members: 40,
+  firstYear: 1900,
+} as const;
+
+// By start year (a council before a committee of the same year), published or not.
+export const listCouncilTerms = (): Promise<AdminCouncilTermDto[]> => request("/council-terms");
+
+// null when the term does not exist (any more).
+export async function getCouncilTerm(id: string): Promise<AdminCouncilTermDto | null> {
+  try {
+    return await request<AdminCouncilTermDto>(`/council-terms/${encodeURIComponent(id)}`);
+  } catch (e) {
+    if (e instanceof AdminApiError && e.status === 404) return null;
+    throw e;
+  }
+}
+
+// Starts unpublished. Only one council (not a committee) may be without an end
+// year: the API answers 400 with a clear message otherwise.
+export const createCouncilTerm = (input: CouncilTermInput): Promise<AdminCouncilTermDto> =>
+  request("/council-terms", { method: "POST", body: JSON.stringify(input) });
+
+export const updateCouncilTerm = (
+  id: string,
+  input: CouncilTermInput,
+  version: number,
+): Promise<AdminCouncilTermDto> =>
+  request(`/council-terms/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    body: JSON.stringify({ ...input, version }),
+  });
+
+export const publishCouncilTerm = (id: string): Promise<AdminCouncilTermDto> =>
+  request(`/council-terms/${encodeURIComponent(id)}/publish`, { method: "POST" });
+export const unpublishCouncilTerm = (id: string): Promise<AdminCouncilTermDto> =>
+  request(`/council-terms/${encodeURIComponent(id)}/unpublish`, { method: "POST" });
+
+// Its achievements and members go with it. 204 has no body.
+export async function deleteCouncilTerm(id: string): Promise<void> {
+  await request<void>(`/council-terms/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
+// Election day, Admins only (Editors get 403): in one transaction the API
+// copies the current council members into the term in office (unless it
+// already has a list), closes it with endYear = startYear, and opens the new
+// term (published if the old one was). Answers with the new term.
+export const startNewCouncilTerm = (input: {
+  startYear: number;
+  presidentAr: string;
+  presidentEn: string;
+}): Promise<AdminCouncilTermDto> =>
+  request("/council-terms/start-new-term", { method: "POST", body: JSON.stringify(input) });
 
 // ---------- Staff users (Admin only) ----------
 export const STAFF_ROLES = ["Admin", "Editor"] as const;

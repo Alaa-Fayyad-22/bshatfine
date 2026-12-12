@@ -1,9 +1,13 @@
 "use server";
 
-// Server action: expires the cached Discover page data (header texts and
-// springs, see getDiscoverPage / getSprings in ./api) right after a change in
-// the admin, so the public page shows it on the next visit instead of up to a
-// minute later.
+// Server action: expires one cached part of the public site right after a
+// change in the admin, so visitors see it on the next visit instead of up to a
+// minute later:
+//   "discover"      the Discover page (header texts, history, places to see),
+//                   see getDiscoverPage / getHistory / getSprings in ./api;
+//   "municipality"  the Municipality page's municipal history (council terms,
+//                   and the council members shown for the term in office),
+//                   see getCouncilTerms in ./api.
 //
 // Staff only. The session is checked the same way the admin area checks it
 // (AdminGuard): GET /api/auth/me, here with the caller's own cookies, sent from
@@ -12,16 +16,22 @@
 // refused and nothing is cleared. Next.js also refuses server-action calls
 // whose Origin is not this site.
 //
-// It only ever clears one fixed tag: the worst a caller can do is make the
-// next visit read the API again.
+// A server action can be called by anyone with any argument, so the tag is
+// checked against a fixed list: the worst a caller can do is make the next
+// visit read the API again.
 import { revalidateTag } from "next/cache";
 import { cookies } from "next/headers";
-import { DISCOVER_CACHE_TAG } from "./api";
+import { DISCOVER_CACHE_TAG, MUNICIPALITY_CACHE_TAG } from "./api";
 import { API_INTERNAL_URL, upstreamHeaders } from "./api-upstream";
 
 export type RefreshResult = "refreshed" | "refused" | "unavailable";
 
-export async function refreshDiscoverPage(): Promise<RefreshResult> {
+// Not exported: a "use server" file may only export async functions.
+const ALLOWED_TAGS: readonly string[] = [DISCOVER_CACHE_TAG, MUNICIPALITY_CACHE_TAG];
+
+export async function refreshPublicPage(tag: unknown): Promise<RefreshResult> {
+  if (typeof tag !== "string" || !ALLOWED_TAGS.includes(tag)) return "refused";
+
   const cookieHeader = (await cookies()).toString();
   if (!cookieHeader) return "refused";
 
@@ -61,6 +71,6 @@ export async function refreshDiscoverPage(): Promise<RefreshResult> {
   if (!staff || mustChange) return "refused";
 
   // Expire now (no stale copy is served): the next visit waits for fresh data.
-  revalidateTag(DISCOVER_CACHE_TAG, { expire: 0 });
+  revalidateTag(tag, { expire: 0 });
   return "refreshed";
 }

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { SiteImage, smallImage } from "@/components/SiteImage";
 import { useLocale, useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
 import {
   activateCouncilMember,
   deactivateCouncilMember,
@@ -122,6 +123,19 @@ export function CouncilPanel() {
         </button>
       </div>
       <p className="mt-2 max-w-prose text-ink/80">{t("intro")}</p>
+      {/* Replacing the members of a new council here first would lose the old
+          council's members from the municipal history: say so, with the way. */}
+      <div className="mt-4 max-w-prose border-s-4 border-gold bg-stone px-4 py-3">
+        <p>
+          {t.rich("newCouncilNotice", {
+            link: (chunks) => (
+              <Link href="/admin/municipal-history" className="font-semibold underline underline-offset-4">
+                {chunks}
+              </Link>
+            ),
+          })}
+        </p>
+      </div>
 
       <div aria-live="polite" role="status" className="empty:hidden">
         {notice && <p className="mt-6 font-medium text-pine">{notice}</p>}

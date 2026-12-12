@@ -397,9 +397,9 @@ export async function noticeExists(locale: string, id: string): Promise<boolean 
 // sites, other sites), each with its category.
 //
 // Tagged DISCOVER_CACHE_TAG: every successful change in the admin expires them
-// at once (refreshDiscoverPage in ./discover-revalidate, called from
-// ./admin-api), so the next visit reads the API again. `revalidate: 60` stays
-// as a fallback in case that call ever fails.
+// at once (refreshPublicPage in ./public-revalidate, called from ./admin-api),
+// so the next visit reads the API again. `revalidate: 60` stays as a fallback
+// in case that call ever fails.
 // Never throw: when the API cannot be reached the page shows its default title
 // and no places, and that answer is kept for 30 seconds only.
 export const DISCOVER_CACHE_TAG = "discover";
@@ -514,6 +514,50 @@ export async function placeExists(locale: string, id: string): Promise<boolean |
     if (res.status === 404) return false;
     return res.ok ? true : null;
   } catch {
+    return null;
+  }
+}
+
+// ---------- Municipal history (council terms) ----------
+// Part of the prerendered Municipality page, like the Discover page data above:
+// the section sits above the mukhtars timeline, so streamed in late it would
+// push everything below it down. Tagged MUNICIPALITY_CACHE_TAG: every council
+// term change AND every council member change in the admin expires it at once
+// (the term in office shows the council members), see refreshPublicPage in
+// ./public-revalidate. `revalidate: 60` stays as a fallback.
+export const MUNICIPALITY_CACHE_TAG = "municipality";
+
+// Published only, by start year (a council before a committee of the same
+// year), in the requested language: English falls back to Arabic per text.
+export type CouncilTermDto = {
+  id: string;
+  startYear: number;
+  // null = still in office ("today").
+  endYear: number | null;
+  isCommittee: boolean;
+  president: string;
+  note: string | null;
+  // The first one is the highlight shown in the list.
+  achievements: string[];
+  // The council in office without saved members gets the council table's.
+  members: { name: string; role: string | null }[];
+};
+
+// Never throws: null when the API cannot be reached (kept 30 seconds only).
+export async function getCouncilTerms(locale: string): Promise<CouncilTermDto[] | null> {
+  "use cache";
+  cacheTag(MUNICIPALITY_CACHE_TAG);
+  try {
+    const res = await fetch(`${API_URL}/api/council-terms?lang=${locale}`, {
+      headers: upstreamHeaders(),
+      signal: AbortSignal.timeout(3000),
+    });
+    if (!res.ok) throw new Error(`Failed to load the council terms: ${res.status}`);
+    const terms: unknown = await res.json();
+    cacheLife({ stale: 30, revalidate: 60, expire: 3600 });
+    return Array.isArray(terms) ? (terms as CouncilTermDto[]) : [];
+  } catch {
+    cacheLife({ stale: 30, revalidate: 30, expire: 3600 });
     return null;
   }
 }

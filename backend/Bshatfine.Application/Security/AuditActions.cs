@@ -94,4 +94,12 @@ public static class AuditActions
     public const string SpringPhotoRemoved = "spring.photo.removed";
     public const string SpringPhotoMoved = "spring.photo.moved";
 
+
+    public const string CouncilTermCreated = "council-term.created";
+    public const string CouncilTermUpdated = "council-term.updated";
+    public const string CouncilTermDeleted = "council-term.deleted";
+    public const string CouncilTermPublished = "council-term.published";
+    public const string CouncilTermUnpublished = "council-term.unpublished";
+    public const string CouncilTermStarted = "council-term.new-term-started";
+
 }

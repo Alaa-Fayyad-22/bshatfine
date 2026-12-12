@@ -64,6 +64,7 @@ public static class DependencyInjection
         services.AddScoped<INoticeRepository, NoticeRepository>();
         services.AddScoped<IDiscoverPageRepository, DiscoverPageRepository>();
         services.AddScoped<ISpringRepository, SpringRepository>();
+        services.AddScoped<ICouncilTermRepository, CouncilTermRepository>();
         services.AddDataProtection()
             .SetApplicationName("Bshatfine")
             .PersistKeysToDbContext<AppDbContext>();

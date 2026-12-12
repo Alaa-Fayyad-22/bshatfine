@@ -2274,6 +2274,349 @@
   }
 }
 
+/* Municipality page "Municipal history" (components/site/MunicipalHistory):
+   one row per council term, committees indented under the council they ran
+   beside (a branch mark, dashed). Each row is a button with a big faint start
+   year behind it on the reading-end side (clipped to the row, so it never
+   widens the page), the president, the highlight, the period and a chevron. */
+.site .mh-intro {
+  max-width: 760px;
+  margin: -12px 0 48px;
+}
+.site .mh-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+.site .mh-item {
+  border-bottom: 1px solid var(--line);
+}
+.site .mh-item[data-committee] {
+  border-bottom-style: dashed;
+}
+.site .mh-row {
+  position: relative;
+  overflow: clip;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  width: 100%;
+  margin: 0;
+  padding: 30px 8px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: background-color 200ms ease-out;
+}
+.site .mh-row:hover {
+  background-color: rgb(28 31 29 / 3%);
+}
+.site .mh-row:focus-visible {
+  outline: 2px solid var(--clay);
+  outline-offset: -2px;
+}
+.site .mh-year {
+  position: absolute;
+  top: 50%;
+  inset-inline-end: 56px;
+  transform: translateY(-50%);
+  font-family: var(--serif);
+  font-variant-numeric: lining-nums;
+  font-size: clamp(72px, 10vw, 140px);
+  font-weight: 600;
+  line-height: 1;
+  color: var(--ink);
+  opacity: 0.07;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+}
+.site .mh-body {
+  position: relative; /* above the year */
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.site .mh-kind {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--clay);
+}
+.site .mh-name {
+  font-family: var(--serif);
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.site .mh-hl {
+  max-width: 62ch;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.site .mh-period {
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 1px;
+  font-variant-numeric: tabular-nums;
+  color: var(--clay);
+}
+.site .mh-chev {
+  position: relative;
+  flex: none;
+  color: var(--muted);
+  transition: transform 200ms var(--ease-soft);
+}
+.site .mh-chev:dir(rtl) {
+  transform: scaleX(-1);
+}
+.site .mh-row:hover .mh-chev {
+  transform: translateX(4px);
+}
+.site .mh-row:hover .mh-chev:dir(rtl) {
+  transform: scaleX(-1) translateX(4px);
+}
+/* Committee: indented, with a dashed branch from the council above. */
+.site .mh-item[data-committee] .mh-row {
+  padding-block: 22px;
+  padding-inline-start: 72px;
+}
+.site .mh-branch {
+  position: absolute;
+  top: 0;
+  inset-inline-start: 30px;
+  width: 26px;
+  height: 50%;
+  border-inline-start: 1px dashed var(--clay);
+  border-bottom: 1px dashed var(--clay);
+}
+.site .mh-item[data-committee] .mh-name {
+  font-size: 23px;
+}
+.site .mh-item[data-committee] .mh-year {
+  font-size: clamp(56px, 7vw, 96px);
+}
+
+/* Scroll reveal (only once the script has armed the list, so without
+   JavaScript everything shows). Opacity and a small slide: the space is kept. */
+.site .mh-list[data-armed] > .mh-item {
+  transition:
+    opacity 500ms var(--ease-soft),
+    transform 500ms var(--ease-soft);
+}
+.site .mh-list[data-armed] > .mh-item:not([data-shown]) {
+  opacity: 0;
+  transform: translateY(18px);
+  transition-duration: 0ms;
+}
+
+/* The details drawer: a native modal <dialog> filling the screen, transparent;
+   its panel slides in from the reading-end side (phones: a bottom sheet). A
+   press on the transparent part is a press on the backdrop. */
+.site .mh-drawer {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  overflow: hidden;
+}
+.site .mh-drawer::backdrop {
+  background: rgb(28 31 29 / 45%);
+}
+.site .mh-panel {
+  --mh-from: translateX(100%);
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: min(520px, 100%);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 40px max(36px, env(safe-area-inset-right)) 48px 36px;
+  background: var(--paper);
+  box-shadow: 0 0 48px rgb(28 31 29 / 18%);
+  animation: mh-in 280ms var(--ease-soft);
+}
+.site .mh-panel:dir(rtl) {
+  --mh-from: translateX(-100%);
+  padding: 40px 36px 48px max(36px, env(safe-area-inset-left));
+}
+@keyframes mh-in {
+  from {
+    transform: var(--mh-from);
+  }
+}
+.site .mh-drawer-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.site .mh-drawer-start {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  outline: none;
+}
+.site .mh-drawer-title {
+  margin: 6px 0 0;
+  font-family: var(--serif);
+  font-size: 34px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.site .mh-close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-inline-end: -10px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--ink);
+}
+.site .mh-close:hover {
+  background: rgb(28 31 29 / 6%);
+}
+.site .mh-close:focus-visible {
+  outline: 2px solid var(--clay);
+  outline-offset: 0;
+}
+.site .mh-note {
+  margin: 20px 0 0;
+  font-size: 16px;
+  line-height: 1.75;
+  color: var(--muted);
+}
+.site .mh-sec {
+  margin-top: 32px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+.site .mh-sec h4 {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--clay);
+}
+.site .mh-none {
+  margin: 0;
+  font-size: 15px;
+  color: var(--muted);
+}
+.site .mh-ach,
+.site .mh-mem {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.site .mh-ach > li {
+  position: relative;
+  padding: 10px 0;
+  padding-inline-start: 20px;
+  border-bottom: 1px solid var(--line);
+  line-height: 1.65;
+}
+.site .mh-ach > li::before {
+  content: "";
+  position: absolute;
+  top: 21px;
+  inset-inline-start: 2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--gold);
+}
+.site .mh-mem > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.site .mh-mem .n {
+  font-family: var(--serif);
+  font-size: 19px;
+  font-weight: 600;
+}
+.site .mh-mem .r {
+  font-size: 14px;
+  color: var(--muted);
+}
+
+@media (max-width: 699px) {
+  .site .mh-row {
+    gap: 14px;
+    padding: 24px 4px;
+  }
+  .site .mh-year {
+    inset-inline-end: 36px;
+  }
+  .site .mh-name {
+    font-size: 24px;
+  }
+  .site .mh-item[data-committee] .mh-row {
+    padding-inline-start: 44px;
+  }
+  .site .mh-branch {
+    inset-inline-start: 16px;
+    width: 18px;
+  }
+  .site .mh-item[data-committee] .mh-name {
+    font-size: 20px;
+  }
+  .site .mh-panel,
+  .site .mh-panel:dir(rtl) {
+    --mh-from: translateY(100%);
+    inset-block: auto 0;
+    inset-inline: 0;
+    width: 100%;
+    max-height: 88dvh;
+    padding: 28px 22px max(32px, env(safe-area-inset-bottom));
+    border-radius: 16px 16px 0 0;
+  }
+  .site .mh-drawer-title {
+    font-size: 28px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .site .mh-list[data-armed] > .mh-item:not([data-shown]) {
+    opacity: 1;
+    transform: none;
+  }
+  .site .mh-list[data-armed] > .mh-item,
+  .site .mh-row,
+  .site .mh-chev {
+    transition: none;
+  }
+  .site .mh-panel {
+    animation: none;
+  }
+}
+
 /* Phone/tablet menu: a bottom sheet (components/layout/MenuSheet), opened by
    the header's Menu button below 901px. It is rendered into <body>, outside
    .site, so everything it needs is set here. Above the header (20), the urgent

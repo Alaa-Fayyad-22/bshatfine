@@ -8,6 +8,7 @@ import { Preparing } from "@/components/Preparing";
 import { Filters } from "@/components/site/Filters";
 import { Hero } from "@/components/site/Hero";
 import { MukhtarTimeline, type MukhtarItem } from "@/components/site/MukhtarTimeline";
+import { MunicipalHistory, type MunicipalTermItem } from "@/components/site/MunicipalHistory";
 import { photoSrc } from "@/components/site/Photo";
 import { directionOf, LanguageNote } from "@/components/LanguageNote";
 import {
@@ -22,6 +23,7 @@ import { routing } from "@/i18n/routing";
 import {
   coverUrl,
   getCouncil,
+  getCouncilTerms,
   getEntries,
   type CouncilMemberDto,
   type EntrySummaryDto,
@@ -34,6 +36,13 @@ export async function generateMetadata({
 }: PageProps<"/[locale]/municipality">): Promise<Metadata> {
   return pageMetadata((await params).locale, "municipality");
 }
+
+// This page blocks on purpose, like Discover: the municipal history (cached,
+// tag "municipality") is read before the page renders, so it is in the first
+// HTML and the mukhtars timeline and everything below it never move when it
+// arrives. Tell the dev-time instant-navigation check that this is intended.
+// The council members and the projects still stream in their own Suspense.
+export const instant = false;
 
 // The status filters in the order of the approved design.
 const STATUS_FILTER_ORDER = ["completed", "ongoing", "planned"] as const satisfies readonly ProjectStatus[];
@@ -116,6 +125,8 @@ export default async function Page({ params }: PageProps<"/[locale]/municipality
         </div>
       </section>
 
+      <History locale={locale} />
+
       <Mukhtars locale={locale} />
 
       <section className="section" id="projects">
@@ -161,6 +172,67 @@ export default async function Page({ params }: PageProps<"/[locale]/municipality
         </div>
       </section>
     </>
+  );
+}
+
+// The municipality's councils and committees over the years (the published
+// council terms, managed in the admin's "Municipal history"). Cached with the
+// tag "municipality", so it is part of the prerendered page and nothing below
+// it moves. Not shown at all while there is no published term (or the API
+// cannot be reached: the rest of the page does not depend on it).
+async function History({ locale }: { locale: string }) {
+  const terms = await getCouncilTerms(locale);
+  if (!terms || terms.length === 0) return null;
+  const t = await getTranslations("Municipality.history");
+
+  const items = terms.map((term): MunicipalTermItem => {
+    const start = formatYear(term.startYear, locale);
+    const end = term.endYear === null ? t("today") : formatYear(term.endYear, locale);
+    return {
+      id: term.id,
+      year: start,
+      period: `${start} – ${end}`,
+      president: term.president,
+      committee: term.isCommittee,
+      highlight: term.achievements[0] ?? null,
+      note: term.note,
+      achievements: term.achievements,
+      members: term.members,
+    };
+  });
+
+  return (
+    <section className="section" aria-labelledby="history-kicker history-title">
+      <div className="wrap">
+        <div className="head-row" data-reveal>
+          <div>
+            <span className="kicker" id="history-kicker">
+              {t("kicker")}
+            </span>
+            <h2 className="title" id="history-title">
+              {t("title")}
+            </h2>
+          </div>
+        </div>
+        <p className="lead mh-intro" data-reveal>
+          {t("intro")}
+        </p>
+        <MunicipalHistory
+          items={items}
+          rowLabels={items.map((item) =>
+            t(item.committee ? "rowLabelCommittee" : "rowLabel", { name: item.president, period: item.period }),
+          )}
+          labels={{
+            list: t("listLabel"),
+            committee: t("committee"),
+            achievements: t("achievements"),
+            noAchievements: t("noAchievements"),
+            members: t("members"),
+            close: t("close"),
+          }}
+        />
+      </div>
+    </section>
   );
 }
 

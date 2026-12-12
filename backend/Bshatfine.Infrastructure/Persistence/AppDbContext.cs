@@ -22,6 +22,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<SiteSettings> SiteSettings => Set<SiteSettings>();
     public DbSet<DiscoverPage> DiscoverPage => Set<DiscoverPage>();
     public DbSet<Spring> Springs => Set<Spring>();
+    public DbSet<CouncilTerm> CouncilTerms => Set<CouncilTerm>();
     public DbSet<CouncilMember> CouncilMembers => Set<CouncilMember>();
     public DbSet<Entry> Entries => Set<Entry>();
     public DbSet<Event> Events => Set<Event>();

@@ -74,6 +74,126 @@ namespace Bshatfine.Infrastructure.Migrations
                     b.ToTable("CouncilMembers", (string)null);
                 });
 
+            modelBuilder.Entity("Bshatfine.Domain.Entities.CouncilTerm", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("EndYear")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("IsCommittee")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsPublished")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("NoteAr")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("NoteEn")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("PresidentAr")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("PresidentEn")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<int>("StartYear")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("IsCommittee")
+                        .IsUnique()
+                        .HasDatabaseName("IX_CouncilTerms_OneOpenCouncil")
+                        .HasFilter("\"EndYear\" IS NULL AND \"IsCommittee\" = false");
+
+                    b.HasIndex("IsPublished", "StartYear");
+
+                    b.ToTable("CouncilTerms", (string)null);
+                });
+
+            modelBuilder.Entity("Bshatfine.Domain.Entities.CouncilTermAchievement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CouncilTermId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("TextAr")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("TextEn")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CouncilTermId", "Position");
+
+                    b.ToTable("CouncilTermAchievements", (string)null);
+                });
+
+            modelBuilder.Entity("Bshatfine.Domain.Entities.CouncilTermMember", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CouncilTermId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<string>("NameEn")
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("RoleAr")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("RoleEn")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CouncilTermId", "Position");
+
+                    b.ToTable("CouncilTermMembers", (string)null);
+                });
+
             modelBuilder.Entity("Bshatfine.Domain.Entities.DiscoverPage", b =>
                 {
                     b.Property<int>("Id")
@@ -980,6 +1100,24 @@ namespace Bshatfine.Infrastructure.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("Bshatfine.Domain.Entities.CouncilTermAchievement", b =>
+                {
+                    b.HasOne("Bshatfine.Domain.Entities.CouncilTerm", null)
+                        .WithMany("Achievements")
+                        .HasForeignKey("CouncilTermId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Bshatfine.Domain.Entities.CouncilTermMember", b =>
+                {
+                    b.HasOne("Bshatfine.Domain.Entities.CouncilTerm", null)
+                        .WithMany("Members")
+                        .HasForeignKey("CouncilTermId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Bshatfine.Domain.Entities.NewsPhoto", b =>
                 {
                     b.HasOne("Bshatfine.Domain.Entities.News", null)
@@ -1083,6 +1221,13 @@ namespace Bshatfine.Infrastructure.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Bshatfine.Domain.Entities.CouncilTerm", b =>
+                {
+                    b.Navigation("Achievements");
+
+                    b.Navigation("Members");
                 });
 
             modelBuilder.Entity("Bshatfine.Domain.Entities.News", b =>
