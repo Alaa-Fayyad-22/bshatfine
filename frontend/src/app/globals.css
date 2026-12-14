@@ -2434,9 +2434,14 @@
   transition-duration: 0ms;
 }
 
-/* The details drawer: a native modal <dialog> filling the screen, transparent;
-   its panel slides in from the reading-end side (phones: a bottom sheet). A
-   press on the transparent part is a press on the backdrop. */
+/* The details drawer: a native modal <dialog> filling the screen, transparent,
+   with our own backdrop (.mh-scrim: the native ::backdrop cannot fade reliably
+   in Safari) and a panel that slides in from the reading-end side (phones,
+   below 768px: a bottom sheet). Transitions only, driven by data-state
+   (closed | opening | open | closing, set by MunicipalHistory.tsx): no
+   keyframes that could replay on a re-render. Only transform and opacity move.
+   overflow: clip, not hidden: a hidden overflow is still scrollable by script,
+   so focusing inside the off-screen panel could scroll the dialog sideways. */
 .site .mh-drawer {
   position: fixed;
   inset: 0;
@@ -2449,32 +2454,65 @@
   border: 0;
   background: transparent;
   color: var(--ink);
-  overflow: hidden;
+  overflow: clip;
 }
 .site .mh-drawer::backdrop {
+  background: transparent;
+}
+.site .mh-scrim {
+  position: absolute;
+  inset: 0;
   background: rgb(28 31 29 / 45%);
+  opacity: 0;
 }
 .site .mh-panel {
-  --mh-from: translateX(100%);
+  --mh-hide: translateX(100%);
   position: absolute;
   inset-block: 0;
   inset-inline-end: 0;
-  width: min(520px, 100%);
+  width: min(480px, 50vw);
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 40px max(36px, env(safe-area-inset-right)) 48px 36px;
   background: var(--paper);
   box-shadow: 0 0 48px rgb(28 31 29 / 18%);
-  animation: mh-in 280ms var(--ease-soft);
+  transform: var(--mh-hide);
 }
 .site .mh-panel:dir(rtl) {
-  --mh-from: translateX(-100%);
+  --mh-hide: translateX(-100%);
   padding: 40px 36px 48px max(36px, env(safe-area-inset-left));
 }
-@keyframes mh-in {
-  from {
-    transform: var(--mh-from);
-  }
+/* Open: slide in (310ms) with the backdrop fading in. */
+.site .mh-drawer:is([data-state="opening"], [data-state="open"]) .mh-panel {
+  transform: translate(0, 0);
+  transition: transform 310ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.site .mh-drawer:is([data-state="opening"], [data-state="open"]) .mh-scrim {
+  opacity: 1;
+  transition: opacity 310ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+/* Close: a faster plain slide out (210ms), the content leaving with the panel. */
+.site .mh-drawer[data-state="closing"] .mh-panel {
+  transition: transform 210ms cubic-bezier(0.4, 0, 1, 1);
+}
+.site .mh-drawer[data-state="closing"] .mh-scrim {
+  transition: opacity 210ms cubic-bezier(0.4, 0, 1, 1);
+}
+.site .mh-drawer:is([data-state="opening"], [data-state="closing"]) .mh-panel {
+  will-change: transform;
+}
+/* The content's reveal: each item in turn (its delay, --rv-d, is set by the
+   script), only while the drawer opens; hidden again at once otherwise. */
+.site .mh-drawer .mh-rv {
+  opacity: 0;
+  transform: translateY(8px);
+}
+.site .mh-drawer[data-reveal] .mh-rv {
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity 280ms ease-out var(--rv-d, 0ms),
+    transform 280ms cubic-bezier(0.2, 0.8, 0.2, 1) var(--rv-d, 0ms);
 }
 .site .mh-drawer-head {
   display: flex;
@@ -2603,18 +2641,31 @@
   .site .mh-item[data-committee] .mh-name {
     font-size: 20px;
   }
+  .site .mh-drawer-title {
+    font-size: 28px;
+  }
+}
+/* Phones: a bottom sheet that slides up, its height in dvh so the browser's
+   address bar never cuts it, with a handle and room for the home indicator. */
+@media (max-width: 767px) {
   .site .mh-panel,
   .site .mh-panel:dir(rtl) {
-    --mh-from: translateY(100%);
+    --mh-hide: translateY(100%);
     inset-block: auto 0;
     inset-inline: 0;
     width: 100%;
-    max-height: 88dvh;
-    padding: 28px 22px max(32px, env(safe-area-inset-bottom));
+    max-height: 85dvh;
+    padding: 12px 22px calc(32px + env(safe-area-inset-bottom));
     border-radius: 16px 16px 0 0;
   }
-  .site .mh-drawer-title {
-    font-size: 28px;
+  .site .mh-panel::before {
+    content: "";
+    display: block;
+    width: 40px;
+    height: 4px;
+    margin: 0 auto 12px;
+    border-radius: 2px;
+    background: rgb(28 31 29 / 18%);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -2627,8 +2678,32 @@
   .site .mh-chev {
     transition: none;
   }
-  .site .mh-panel {
-    animation: none;
+  /* The drawer: no slide and no reveal, only a quick fade (120ms) of the panel
+     and the backdrop. */
+  .site .mh-panel,
+  .site .mh-panel:dir(rtl) {
+    --mh-hide: translate(0, 0);
+    opacity: 0;
+  }
+  .site .mh-drawer:is([data-state="opening"], [data-state="open"]) .mh-panel {
+    opacity: 1;
+    transition: opacity 120ms ease-out;
+  }
+  .site .mh-drawer:is([data-state="opening"], [data-state="open"]) .mh-scrim {
+    transition: opacity 120ms ease-out;
+  }
+  .site .mh-drawer[data-state="closing"] .mh-panel,
+  .site .mh-drawer[data-state="closing"] .mh-scrim {
+    transition: opacity 120ms ease-in;
+  }
+  .site .mh-drawer:is([data-state="opening"], [data-state="closing"]) .mh-panel {
+    will-change: auto;
+  }
+  .site .mh-drawer .mh-rv,
+  .site .mh-drawer[data-reveal] .mh-rv {
+    opacity: 1;
+    transform: none;
+    transition: none;
   }
 }
 
