@@ -88,7 +88,7 @@ app.MapCouncilEndpoints();
 app.MapDiscoverPageEndpoints();
 app.MapSpringEndpoints();
 app.MapCouncilTermEndpoints();
-app.MapGet("/api/health", () => Results.Ok(new { status = "ok" })).AllowAnonymous();
+app.MapMethods("/api/health", ["GET", "HEAD"], () => Results.Ok(new { status = "ok" })).AllowAnonymous();
 
 // Staff only: everything under /api/admin inherits this protection
 var admin = app.MapGroup("/api/admin")
