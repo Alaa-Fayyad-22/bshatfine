@@ -462,6 +462,9 @@ export function CouncilTermForm({ id }: { id?: string }) {
   const smallButton =
     "inline-flex min-h-11 items-center justify-center rounded-control border border-ink/40 bg-paper px-3 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50";
   const openCouncil = term !== null && isOpenCouncil(term);
+  // The council in office with no saved members: the site shows the first
+  // council member as its president; the name here is only the fallback.
+  const presidentFromCouncil = openCouncil && term.members.length === 0 && !fields.isCommittee;
 
   const textInput = (opts: {
     id: string;
@@ -473,6 +476,7 @@ export function CouncilTermForm({ id }: { id?: string }) {
     required?: boolean;
     invalid?: boolean;
     hint?: string;
+    describedBy?: string;
     field?: string;
     multiline?: boolean;
   }) => (
@@ -491,7 +495,7 @@ export function CouncilTermForm({ id }: { id?: string }) {
           "data-field": opts.field,
           "aria-required": opts.required || undefined,
           "aria-invalid": opts.invalid || undefined,
-          "aria-describedby": `${opts.id}-hint`,
+          "aria-describedby": opts.describedBy ? `${opts.describedBy} ${opts.id}-hint` : `${opts.id}-hint`,
           onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => opts.onChange(e.target.value),
         };
         return opts.multiline ? (
@@ -634,6 +638,11 @@ export function CouncilTermForm({ id }: { id?: string }) {
         </p>
 
         <div className="mt-6 grid gap-5 md:grid-cols-2">
+          {presidentFromCouncil && (
+            <p id={`${uid}-pres-note`} className="max-w-prose border-s-4 border-gold bg-stone px-4 py-3 text-sm md:col-span-2">
+              {t("presidentFromCouncil")}
+            </p>
+          )}
           {textInput({
             id: `${uid}-par`,
             label: fields.isCommittee ? t("committeeNameAr") : t("presidentAr"),
@@ -643,6 +652,7 @@ export function CouncilTermForm({ id }: { id?: string }) {
             required: true,
             invalid: invalid.has("presidentAr"),
             hint: t("requiredHint"),
+            describedBy: presidentFromCouncil ? `${uid}-pres-note` : undefined,
             onChange: (v) => setField("presidentAr", v),
           })}
           {textInput({
@@ -652,6 +662,7 @@ export function CouncilTermForm({ id }: { id?: string }) {
             max: L.president,
             lang: "en",
             hint: t("englishOptional"),
+            describedBy: presidentFromCouncil ? `${uid}-pres-note` : undefined,
             onChange: (v) => setField("presidentEn", v),
           })}
           {textInput({

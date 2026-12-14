@@ -130,16 +130,34 @@ public class CouncilTermService(
                 if (start < open.StartYear)
                     throw new DomainException($"The new council cannot start before the current one ({open.StartYear}).");
 
-                var members = open.Members.Count > 0
-                    ? open.OrderedMembers.Select(m => new MemberValues(m.NameAr, m.NameEn, m.RoleAr, m.RoleEn)).ToList()
-                    : (await council.GetActiveAsync(ct))
-                        .Select(m => new MemberValues(m.NameAr, m.NameEn, m.PositionAr, m.PositionEn)).ToList();
+                List<MemberValues> members;
+                var presidentAr = open.PresidentAr;
+                var presidentEn = open.PresidentEn;
 
+                if (open.Members.Count > 0)
+                {
+                    // Already typed in by hand: keep it
+                    members = open.OrderedMembers.Select(m => new MemberValues(m.NameAr, m.NameEn, m.RoleAr, m.RoleEn)).ToList();
+                }
+                else
+                {
+                    // Snapshot of the council table: members, and its head as the president
+                    var active = await council.GetActiveAsync(ct);
+                    members = active.Select(m => new MemberValues(m.NameAr, m.NameEn, m.PositionAr, m.PositionEn)).ToList();
+                    if (active.FirstOrDefault() is { } head)
+                    {
+                        presidentAr = head.NameAr;
+                        presidentEn = head.NameEn;
+                    }
+                }
+
+                // Runs in BOTH cases: close the outgoing term
                 open.Update(
-                    new CouncilTermValues(open.StartYear, start, false, open.PresidentAr, open.PresidentEn, open.NoteAr, open.NoteEn),
+                    new CouncilTermValues(open.StartYear, start, false, presidentAr, presidentEn, open.NoteAr, open.NoteEn),
                     open.OrderedAchievements.Select(a => new AchievementValues(a.TextAr, a.TextEn)).ToList(),
                     members);
-                await repository.SaveChangesAsync(ct); // closed first, so the "one open council" rule is never broken
+
+                await repository.SaveChangesAsync(ct); // closed first, so the "one open council" rule is never broken // closed first, so the "one open council" rule is never broken
             }
 
             created = CouncilTerm.Create(
@@ -171,14 +189,18 @@ public class CouncilTermService(
     private static string Pick(Language l, string ar, string? en) => l == Language.En ? en ?? ar : ar;
     private static string? PickOptional(Language l, string? ar, string? en) => l == Language.En ? en ?? ar : ar;
 
-    private static CouncilTermDto ToDto(CouncilTerm t, Language l, List<CouncilMember>? currentCouncil) =>
-        new(t.Id, t.StartYear, t.EndYear, t.IsCommittee,
-            Pick(l, t.PresidentAr, t.PresidentEn),
+    private static CouncilTermDto ToDto(CouncilTerm t, Language l, List<CouncilMember>? currentCouncil)
+    {
+        var head = currentCouncil?.FirstOrDefault();
+
+        return new(t.Id, t.StartYear, t.EndYear, t.IsCommittee,
+            head is not null ? Pick(l, head.NameAr, head.NameEn) : Pick(l, t.PresidentAr, t.PresidentEn),
             PickOptional(l, t.NoteAr, t.NoteEn),
             t.OrderedAchievements.Select(a => Pick(l, a.TextAr, a.TextEn)).ToList(),
             currentCouncil is not null
                 ? currentCouncil.Select(m => new CouncilTermMemberDto(Pick(l, m.NameAr, m.NameEn), PickOptional(l, m.PositionAr, m.PositionEn))).ToList()
                 : t.OrderedMembers.Select(m => new CouncilTermMemberDto(Pick(l, m.NameAr, m.NameEn), PickOptional(l, m.RoleAr, m.RoleEn))).ToList());
+    }
 
     private static AdminCouncilTermDto ToAdminDto(CouncilTerm t) =>
         new(t.Id, t.StartYear, t.EndYear, t.IsCommittee,

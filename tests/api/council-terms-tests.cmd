@@ -12,7 +12,9 @@ REM  Whole-list replace: removed items go, the order is the list order.
 REM  Publish and unpublish, public order, one open council only, an open
 REM  committee is allowed, start-new-term snapshot and transaction, an
 REM  existing member list is kept, the open term without members shows the
-REM  council table on the public endpoint, delete with its lists.
+REM  council table on the public endpoint, its president is the first
+REM  council member, start-new-term saves that name as the president of
+REM  the outgoing term, delete with its lists.
 REM  Uses ONLY the local test accounts. Never touches the real Admin account.
 REM  The test accounts are read from discover-tests.cmd, not repeated here.
 REM  Run it on its own, not right after another test script: login limit.
@@ -438,9 +440,11 @@ call :check ".Where({ $_.id -eq '%OPEN%' })[0].members.name -join '|' -eq ((Get-
 call :check ".Where({ $_.id -eq '%OPEN%' })[0].members.role -join '|' -eq ((Get-Content -Raw -Encoding UTF8 council-ar.json | ConvertFrom-Json).position -join '|')" "True" "Public ar - roles are the council positions"
 call :check ".Where({ $_.id -eq '%OPEN%' })[0].members.Where({ $_.name -like '*TESTMEMBER 3*' }).Count" "0" "Public ar - the deactivated member is left out"
 call :check ".Where({ $_.id -eq '%OPEN%' })[0].members.Where({ $_.name -like '*TESTMEMBER 1*' }).Count" "1" "Public ar - an active test member is in"
+call :check ".Where({ $_.id -eq '%OPEN%' })[0].president -eq @(Get-Content -Raw -Encoding UTF8 council-ar.json | ConvertFrom-Json | ForEach-Object { $_ })[0].name" "True" "Public ar - the president is the first council member"
 call :check ".Where({ $_.id -eq '%T2%' })[0].members.Count" "1" "Public ar - a closed term keeps its own members"
 call :http 200 "Public list - English with the open council" GET "/api/council-terms?lang=en" - -
 call :check ".Where({ $_.id -eq '%OPEN%' })[0].members.name -join '|' -eq ((Get-Content -Raw -Encoding UTF8 council-en.json | ConvertFrom-Json).name -join '|')" "True" "Public en - same names as the English council"
+call :check ".Where({ $_.id -eq '%OPEN%' })[0].president -eq @(Get-Content -Raw -Encoding UTF8 council-en.json | ConvertFrom-Json | ForEach-Object { $_ })[0].name" "True" "Public en - the president is the first council member"
 call :check ".Where({ $_.id -eq '%OPEN%' })[0].members.Where({ $_.name -eq 'Member TESTMEMBER 1' }).Count" "1" "Public en - the English member name is used"
 call :check ".Where({ $_.id -eq '%OPEN%' })[0].members.Where({ $_.role -eq 'Test position 1' }).Count" "1" "Public en - the English position is used as the role"
 call :check ".Where({ $_.id -eq '%OPEN%' })[0].members.Where({ $_.name -like '*TESTMEMBER 2' -and $_.name -notlike 'Member*' }).Count" "1" "Public en - a member without English shows the Arabic name"
@@ -489,6 +493,8 @@ call :check ".members.roleAr -join '|' -eq (@(Get-Content -Raw -Encoding UTF8 co
 call :check ".members.nameEn -join '|' -eq (@(Get-Content -Raw -Encoding UTF8 council-admin.json | ConvertFrom-Json | ForEach-Object { $_ } | Where-Object { $_.isActive } | Sort-Object displayOrder).nameEn -join '|')" "True" "Outgoing term - English names copied"
 call :check ".members.Where({ $_.nameAr -like '*TESTMEMBER 3*' }).Count" "0" "Outgoing term - the deactivated member was not copied"
 call :check ".members.Where({ $_.nameAr -like '*TESTMEMBER 1*' }).Count" "1" "Outgoing term - an active test member was copied"
+call :check ".presidentAr -eq @(Get-Content -Raw -Encoding UTF8 council-admin.json | ConvertFrom-Json | ForEach-Object { $_ } | Where-Object { $_.isActive } | Sort-Object displayOrder)[0].nameAr" "True" "Outgoing term - Arabic president is the first council member"
+call :check ".presidentEn -eq @(Get-Content -Raw -Encoding UTF8 council-admin.json | ConvertFrom-Json | ForEach-Object { $_ } | Where-Object { $_.isActive } | Sort-Object displayOrder)[0].nameEn" "True" "Outgoing term - English president is the first council member's"
 call :http 200 "Admin list after start" GET "%CT%" admin.txt -
 call :check ".Where({ $_.endYear -eq $null -and -not $_.isCommittee }).id -join ','" "%NEW1%" "After start - the new term is the only open council"
 call :check ".Where({ $_.id -eq '%OPENCOM%' })[0].endYear" "null" "After start - the open committee is left alone"
@@ -497,6 +503,7 @@ call :has "%NEW1%" 1 "Public - the new term is visible"
 call :check ".Where({ $_.id -eq '%NEW1%' })[0].members.name -join '|' -eq ((Get-Content -Raw -Encoding UTF8 council-ar.json | ConvertFrom-Json).name -join '|')" "True" "Public - the new term shows the council table"
 call :check ".Where({ $_.id -eq '%OPEN%' })[0].members.name -join '|' -eq ((Get-Content -Raw -Encoding UTF8 council-ar.json | ConvertFrom-Json).name -join '|')" "True" "Public - the outgoing term shows its saved copy"
 call :check ".Where({ $_.id -eq '%OPEN%' })[0].endYear" "2018" "Public - the outgoing term has its end year"
+call :check ".Where({ $_.id -eq '%OPEN%' })[0].president -eq @(Get-Content -Raw -Encoding UTF8 council-ar.json | ConvertFrom-Json | ForEach-Object { $_ })[0].name" "True" "Public - the outgoing term keeps the head as its president"
 
 echo.
 echo --- an existing member list is not overwritten ---
