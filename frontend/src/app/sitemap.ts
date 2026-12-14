@@ -2,17 +2,17 @@ import type { MetadataRoute } from "next";
 import { cacheLife } from "next/cache";
 import { routing, type Locale } from "@/i18n/routing";
 import { ENTRY_KINDS } from "@/config/entries";
-import { getEntries, getNews, getPastEvents, getSprings, getUpcomingEvents } from "@/lib/api";
+import { FAILED_READ, getEntries, getNews, getPastEvents, getSprings, getUpcomingEvents } from "@/lib/api";
 import { siteUrl } from "@/lib/site-url";
 
 // /sitemap.xml (robots.ts points here). Every public page in both languages,
 // each with its ar/en alternates, plus the published news, entries, events
 // and places to see read from the API. robots.ts disallows /admin and /api, so neither is listed.
 //
-// The API data is cached (cacheLife "hours": refreshed about once an hour). If
-// the API cannot be reached, the static pages are still returned and that
-// partial answer is only kept for a minute or so ("minutes"), so the full list
-// comes back soon after the API does.
+// The API data is cached (cacheLife "hours": refreshed about once an hour), but
+// only when every part of it could be read. If the API cannot be reached, the
+// static pages are still returned, and that answer is not cached at all
+// (FAILED_READ, see src/lib/api.ts): the next request reads the API again.
 
 // Same fallback as robots.ts when SITE_URL is not set.
 const FALLBACK_SITE_URL = "https://bshatfine.vercel.app";
@@ -49,7 +49,7 @@ async function apiItems(): Promise<Item[]> {
     try {
       return await load();
     } catch {
-      complete = false; // API down or answering with an error: leave this part out
+      complete = false; // API down or answering with an error (logged in src/lib/api.ts)
       return [];
     }
   };
@@ -78,14 +78,14 @@ async function apiItems(): Promise<Item[]> {
     }),
     part(async () => {
       const places = await getSprings(lang);
-      if (places === null) throw new Error("Failed to load places"); // it never throws itself
+      if (places === null) throw new Error("Places could not be read"); // it never throws itself
       return places.map((p) => ({ path: `/discover/places/${p.id}` }));
     }),
   ]);
 
   // The public lists of entries and events carry no date, so only news has a lastModified.
   if (complete) cacheLife("hours");
-  else cacheLife("minutes");
+  else cacheLife(FAILED_READ);
   return [...news, ...entries, ...events, ...places];
 }
 

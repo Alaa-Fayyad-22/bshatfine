@@ -8,6 +8,7 @@ import { Preparing } from "@/components/Preparing";
 import { Hero } from "@/components/site/Hero";
 import { photoSrc } from "@/components/site/Photo";
 import { PlacesCarousel, type PlaceItem } from "@/components/site/PlacesCarousel";
+import { RetryWhenBack } from "@/components/site/RetryWhenBack";
 import { isPlaceCategory } from "@/config/places";
 import { Link } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
@@ -39,12 +40,18 @@ export default async function Page({ params }: PageProps<"/[locale]/discover">) 
   // All cached (part of the prerendered page, so "Places to see" is in the
   // first HTML and nothing moves when it arrives) and never throwing: without
   // the API the hero keeps its default title and the places say they could
-  // not be loaded.
+  // not be loaded. Such a render is never cached (see FAILED_READ in
+  // src/lib/api.ts), and the browser tries the failed reads once more.
   const [header, history, places] = await Promise.all([
     getDiscoverPage(locale),
     getHistory(locale),
     getSprings(locale),
   ]);
+  const failed = [
+    header === null && `/api/discover-page?lang=${locale}`,
+    history === null && `/api/entries?kind=history&lang=${locale}`,
+    places === null && `/api/springs?lang=${locale}`,
+  ].filter((path): path is string => typeof path === "string");
   const customTitle = header?.title?.trim() || null;
   const intro = header?.intro?.trim() || null;
   const storyQuote = header?.storyQuote?.trim() || null;
@@ -143,6 +150,8 @@ export default async function Page({ params }: PageProps<"/[locale]/discover">) 
           <Places places={places} />
         </div>
       </section>
+
+      {failed.length > 0 && <RetryWhenBack endpoints={failed} />}
 
       <section className="section">
         <div className="wrap">

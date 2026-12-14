@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import { hasLocale } from "next-intl";
 import { getTranslations, setRequestLocale } from "next-intl/server";
+import { RetryWhenBack } from "@/components/site/RetryWhenBack";
 import { Hero } from "@/components/site/Hero";
 import { NewsGallery } from "@/components/site/NewsGallery";
 import { photoSrc } from "@/components/site/Photo";
@@ -128,7 +129,10 @@ export default async function Page({ params }: PageProps<"/[locale]/discover/pla
   const photos = photosOf(place);
   const category = isPlaceCategory(place.category) ? place.category : "spring";
   // The neighbours in the order of the carousel's "All" tab (the API's order).
-  const places = (await getSprings(locale)) ?? [];
+  // null = the API could not be reached: no neighbours for now, and the
+  // browser tries once more shortly (this render is not cached).
+  const allPlaces = await getSprings(locale);
+  const places = allPlaces ?? [];
   const index = places.findIndex((p) => p.id === place.id);
   const previous = index > 0 ? places[index - 1] : undefined;
   const next = index >= 0 ? places[index + 1] : undefined;
@@ -146,6 +150,7 @@ export default async function Page({ params }: PageProps<"/[locale]/discover/pla
         titleClassName={titleSize(place.name)}
         titleDir="auto"
       />
+      {allPlaces === null && <RetryWhenBack endpoints={[`/api/springs?lang=${locale}`]} />}
 
       <section className="section">
         <article className="wrap">

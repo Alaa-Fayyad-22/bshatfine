@@ -6,6 +6,7 @@ import { SiteForm } from "@/components/site/SiteForm";
 import { loginHref } from "@/config/navigation";
 import { Link } from "@/i18n/navigation";
 import { telHref } from "@/lib/site-meta";
+import { RetryWhenBack } from "@/components/site/RetryWhenBack";
 import { getSettings } from "@/lib/site-settings";
 import { FooterSections } from "./FooterSections";
 
@@ -115,15 +116,22 @@ function Section({ heading, children }: { heading: string; children: ReactNode }
 }
 
 async function SavedDetails({ hall }: { hall: string }) {
-  const s = await getSettings(await getLocale());
+  const locale = await getLocale();
+  const s = await getSettings(locale);
   return (
-    <Details
-      hall={hall}
-      address={s?.address}
-      phone={s?.phone}
-      email={s?.email}
-      hours={s?.openingHours}
-    />
+    <>
+      <Details
+        hall={hall}
+        address={s?.address}
+        phone={s?.phone}
+        email={s?.email}
+        hours={s?.openingHours}
+      />
+      {/* Read live, so never cached; null only when the API could not be
+          reached. One quick retry refreshes the page's contact details
+          everywhere (footer, contact page, emergency number). */}
+      {s === null && <RetryWhenBack endpoints={[`/api/site-settings?lang=${locale}`]} />}
+    </>
   );
 }
 

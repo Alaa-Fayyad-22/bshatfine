@@ -113,7 +113,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   // expire its copy, so visitors see it at once.
   const method = (init?.method ?? "GET").toUpperCase();
   if (method !== "GET") {
-    for (const [pattern, tag] of CACHED_PATHS) if (pattern.test(path)) refreshPublic(tag);
+    for (const [pattern, tags] of CACHED_PATHS) if (pattern.test(path)) for (const tag of tags) refreshPublic(tag);
   }
 
   // 204 (delete) has no body.
@@ -127,16 +127,25 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 //    move, delete, photo add / remove / move);
 //  - "municipality": every council term change (start-new-term included) and
 //    every council member change (add, edit, activate, deactivate, order,
-//    photo, delete), because the term in office shows the council members.
-const CACHED_PATHS: readonly [RegExp, "discover" | "municipality"][] = [
-  [/^\/(discover-page|springs|entries)(\/|\?|$)/, "discover"],
-  [/^\/(council-terms|council)(\/|\?|$)/, "municipality"],
+//    photo, delete), because the term in office shows the council members;
+//  - "news", "entries", "events", "notices": every change of that kind
+//    (create, update, publish, unpublish, archive, delete, photos...), for the
+//    item's own page; "notices" also covers the urgent banner.
+// The site settings and every public list are read live: nothing to expire.
+type PublicTag = "discover" | "municipality" | "news" | "entries" | "events" | "notices";
+const CACHED_PATHS: readonly [RegExp, readonly PublicTag[]][] = [
+  [/^\/(discover-page|springs)(\/|\?|$)/, ["discover"]],
+  [/^\/entries(\/|\?|$)/, ["discover", "entries"]],
+  [/^\/(council-terms|council)(\/|\?|$)/, ["municipality"]],
+  [/^\/news(\/|\?|$)/, ["news"]],
+  [/^\/events(\/|\?|$)/, ["events"]],
+  [/^\/notices(\/|\?|$)/, ["notices"]],
 ];
 
 // Fire and forget: the change itself has already succeeded. If this fails,
 // nothing is shown to the person (the public page still catches up within
 // about a minute on its own); it is only logged.
-function refreshPublic(tag: "discover" | "municipality") {
+function refreshPublic(tag: PublicTag) {
   refreshPublicPage(tag).then(
     (result) => {
       if (result !== "refreshed") console.warn(`Public "${tag}" cache not refreshed: ${result}`);

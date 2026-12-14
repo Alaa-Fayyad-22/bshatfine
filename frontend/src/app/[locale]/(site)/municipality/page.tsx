@@ -10,6 +10,7 @@ import { Hero } from "@/components/site/Hero";
 import { MukhtarTimeline, type MukhtarItem } from "@/components/site/MukhtarTimeline";
 import { MunicipalHistory, type MunicipalTermItem } from "@/components/site/MunicipalHistory";
 import { photoSrc } from "@/components/site/Photo";
+import { RetryWhenBack } from "@/components/site/RetryWhenBack";
 import { directionOf, LanguageNote } from "@/components/LanguageNote";
 import {
   isProjectStatus,
@@ -37,10 +38,12 @@ export async function generateMetadata({
   return pageMetadata((await params).locale, "municipality");
 }
 
-// This page blocks on purpose, like Discover: the municipal history (cached,
-// tag "municipality") is read before the page renders, so it is in the first
-// HTML and the mukhtars timeline and everything below it never move when it
-// arrives. Tell the dev-time instant-navigation check that this is intended.
+// The municipal history (cached, tag "municipality") is part of the
+// prerendered page, so it is in the first HTML and the mukhtars timeline and
+// everything below it never move when it arrives. Its <Suspense> only matters
+// when the API could not be reached: that render is not cached and the section
+// is filled in at request time (see FAILED_READ in src/lib/api.ts). Tell the
+// dev-time instant-navigation check that this page may block.
 // The council members and the projects still stream in their own Suspense.
 export const instant = false;
 
@@ -125,7 +128,9 @@ export default async function Page({ params }: PageProps<"/[locale]/municipality
         </div>
       </section>
 
-      <History locale={locale} />
+      <Suspense fallback={null}>
+        <History locale={locale} />
+      </Suspense>
 
       <Mukhtars locale={locale} />
 
@@ -178,11 +183,13 @@ export default async function Page({ params }: PageProps<"/[locale]/municipality
 // The municipality's councils and committees over the years (the published
 // council terms, managed in the admin's "Municipal history"). Cached with the
 // tag "municipality", so it is part of the prerendered page and nothing below
-// it moves. Not shown at all while there is no published term (or the API
-// cannot be reached: the rest of the page does not depend on it).
+// it moves. Not shown at all while there is no published term. When the API
+// cannot be reached it is not shown either (the rest of the page does not
+// depend on it), and the browser tries once more a few seconds later.
 async function History({ locale }: { locale: string }) {
   const terms = await getCouncilTerms(locale);
-  if (!terms || terms.length === 0) return null;
+  if (terms === null) return <RetryWhenBack endpoints={[`/api/council-terms?lang=${locale}`]} />;
+  if (terms.length === 0) return null;
   const t = await getTranslations("Municipality.history");
 
   const items = terms.map((term): MunicipalTermItem => {

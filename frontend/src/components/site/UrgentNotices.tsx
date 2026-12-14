@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { directionOf } from "@/components/LanguageNote";
 import type { NoticeSummaryDto } from "@/lib/api";
 import { formatEventWhen } from "@/lib/event-time";
+import { RetryWhenBack } from "./RetryWhenBack";
 import { UrgentBar, type UrgentItem } from "./UrgentBar";
 
 // The notices closed earlier in this browser session are hidden before the
@@ -35,7 +36,9 @@ export function UrgentNotices(props: Props) {
 
 async function UrgentList({ locale, notices: pending }: Props) {
   const notices = await pending;
-  if (!notices || notices.length === 0) return null;
+  // API unreachable (not cached, see getUrgentNotices): try once more shortly.
+  if (notices === null) return <RetryWhenBack endpoints={[`/api/notices/urgent?lang=${locale}`]} />;
+  if (notices.length === 0) return null;
 
   const t = await getTranslations("Notices");
   const items: UrgentItem[] = notices.slice(0, 5).map((n) => ({

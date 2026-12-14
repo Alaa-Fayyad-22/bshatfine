@@ -7,7 +7,14 @@
 //                   see getDiscoverPage / getHistory / getSprings in ./api;
 //   "municipality"  the Municipality page's municipal history (council terms,
 //                   and the council members shown for the term in office),
-//                   see getCouncilTerms in ./api.
+//                   see getCouncilTerms in ./api;
+//   "news"          each article's own page (getNewsBySlug);
+//   "entries"       each entry's own page (getEntry);
+//   "events"        each event's own page (getEvent);
+//   "notices"       each notice's own page (getNotice) and the urgent banner
+//                   on every public page (getUrgentNotices).
+// The lists, the contact details and the council members are read live, so
+// they need nothing.
 //
 // Staff only. The session is checked the same way the admin area checks it
 // (AdminGuard): GET /api/auth/me, here with the caller's own cookies, sent from
@@ -21,13 +28,27 @@
 // visit read the API again.
 import { revalidateTag } from "next/cache";
 import { cookies } from "next/headers";
-import { DISCOVER_CACHE_TAG, MUNICIPALITY_CACHE_TAG } from "./api";
+import {
+  DISCOVER_CACHE_TAG,
+  ENTRIES_CACHE_TAG,
+  EVENTS_CACHE_TAG,
+  MUNICIPALITY_CACHE_TAG,
+  NEWS_CACHE_TAG,
+  NOTICES_CACHE_TAG,
+} from "./api";
 import { API_INTERNAL_URL, upstreamHeaders } from "./api-upstream";
 
 export type RefreshResult = "refreshed" | "refused" | "unavailable";
 
 // Not exported: a "use server" file may only export async functions.
-const ALLOWED_TAGS: readonly string[] = [DISCOVER_CACHE_TAG, MUNICIPALITY_CACHE_TAG];
+const ALLOWED_TAGS: readonly string[] = [
+  DISCOVER_CACHE_TAG,
+  MUNICIPALITY_CACHE_TAG,
+  NEWS_CACHE_TAG,
+  ENTRIES_CACHE_TAG,
+  EVENTS_CACHE_TAG,
+  NOTICES_CACHE_TAG,
+];
 
 export async function refreshPublicPage(tag: unknown): Promise<RefreshResult> {
   if (typeof tag !== "string" || !ALLOWED_TAGS.includes(tag)) return "refused";
